@@ -1,0 +1,2365 @@
+{
+  "info": {
+    "_postman_id": "6f2f09d1-8e34-4a26-9e0b-5e3dc6f0d5f1",
+    "name": "Multi-tenant Inventory API - Test Cases",
+    "description": "Automated Postman test cases for the multi-tenant inventory API.\n\nStart the API, then run the whole collection in order with Collection Runner.\n\nThe setup requests save bearer tokens and resource IDs automatically.\n\nA unique runId prevents SKU/code conflicts when the collection is run again.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "runId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tenantBAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "authTenantId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "authUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "variantId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "warehouseId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "warehouseId2",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Smoke and authentication",
+      "item": [
+        {
+          "name": "Health check returns API readiness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          },
+          "response": [
+            {
+              "name": "200 - Health check returns API readiness",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/health"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"API is ready\",\n  \"data\": {\n    \"service\": \"multi-tenant-inventory\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.message).to.eql('API is ready');",
+                  "pm.expect(body.data.service).to.eql('multi-tenant-inventory');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register owner user and tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantName\": \"Postman Auth Tenant {{runId}}\",\n  \"name\": \"Postman Owner\",\n  \"email\": \"owner-{{runId}}@example.com\",\n  \"password\": \"correct horse battery staple\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 - Register owner user and tenant",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/register",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tenantName\": \"Postman Auth Tenant {{runId}}\",\n  \"name\": \"Postman Owner\",\n  \"email\": \"owner-{{runId}}@example.com\",\n  \"password\": \"correct horse battery staple\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"User and tenant registered successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"99999999-9999-4999-8999-999999999999\",\n      \"name\": \"Postman Owner\",\n      \"email\": \"owner-demo@example.com\"\n    },\n    \"tenant\": {\n      \"id\": \"88888888-8888-4888-8888-888888888888\",\n      \"name\": \"Postman Auth Tenant\"\n    },\n    \"membership\": {\n      \"id\": \"77777777-7777-4777-8777-777777777777\",\n      \"role\": \"OWNER\"\n    },\n    \"accessToken\": \"signed-access-token\",\n    \"tokenType\": \"Bearer\",\n    \"expiresIn\": 3600\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runId = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;",
+                  "pm.collectionVariables.set('runId', runId);",
+                  "if (pm.environment && pm.environment.has('runId')) {",
+                  "  pm.environment.set('runId', runId);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.collectionVariables.set('accessToken', body.data.accessToken);",
+                  "if (pm.environment && pm.environment.has('accessToken')) {",
+                  "  pm.environment.set('accessToken', body.data.accessToken);",
+                  "}",
+                  "pm.collectionVariables.set('authTenantId', body.data.tenant.id);",
+                  "if (pm.environment && pm.environment.has('authTenantId')) {",
+                  "  pm.environment.set('authTenantId', body.data.tenant.id);",
+                  "}",
+                  "pm.collectionVariables.set('authUserId', body.data.user.id);",
+                  "if (pm.environment && pm.environment.has('authUserId')) {",
+                  "  pm.environment.set('authUserId', body.data.user.id);",
+                  "}",
+                  "pm.expect(body.data.membership.role).to.eql('OWNER');",
+                  "pm.expect(body.data.user).not.to.have.property('passwordHash');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login owner user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"owner-{{runId}}@example.com\",\n  \"password\": \"correct horse battery staple\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 - Login owner user",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"owner-{{runId}}@example.com\",\n  \"password\": \"correct horse battery staple\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Login successful\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"99999999-9999-4999-8999-999999999999\",\n      \"name\": \"Postman Owner\",\n      \"email\": \"owner-demo@example.com\"\n    },\n    \"tenant\": {\n      \"id\": \"88888888-8888-4888-8888-888888888888\",\n      \"name\": \"Postman Auth Tenant\"\n    },\n    \"membership\": {\n      \"id\": \"77777777-7777-4777-8777-777777777777\",\n      \"role\": \"OWNER\"\n    },\n    \"accessToken\": \"signed-access-token\",\n    \"tokenType\": \"Bearer\",\n    \"expiresIn\": 3600\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.collectionVariables.set('accessToken', body.data.accessToken);",
+                  "if (pm.environment && pm.environment.has('accessToken')) {",
+                  "  pm.environment.set('accessToken', body.data.accessToken);",
+                  "}",
+                  "pm.expect(body.data.user.id).to.eql(pm.collectionVariables.get('authUserId'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get authenticated user",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me"
+          },
+          "response": [
+            {
+              "name": "200 - Get authenticated user",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/me"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Authenticated user retrieved successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"99999999-9999-4999-8999-999999999999\",\n      \"name\": \"Postman Owner\",\n      \"email\": \"owner-demo@example.com\"\n    },\n    \"tenant\": {\n      \"id\": \"88888888-8888-4888-8888-888888888888\",\n      \"name\": \"Postman Auth Tenant\"\n    },\n    \"membership\": {\n      \"id\": \"77777777-7777-4777-8777-777777777777\",\n      \"role\": \"OWNER\"\n    }\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data.user.id).to.eql(pm.collectionVariables.get('authUserId'));",
+                  "pm.expect(body.data.tenant.id).to.eql(pm.collectionVariables.get('authTenantId'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bearer token accesses tenant products",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/products?page=1&limit=50"
+          },
+          "response": [
+            {
+              "name": "200 - Bearer token accesses tenant products",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/products?page=1&limit=50"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Products retrieved successfully\",\n  \"data\": [],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"totalItems\": 0,\n    \"totalPages\": 0,\n    \"hasNextPage\": false,\n    \"hasPreviousPage\": false\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data).to.be.an('array').that.is.empty;",
+                  "pm.expect(body.pagination.totalItems).to.eql(0);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Protected route rejects a missing bearer token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/products"
+          },
+          "response": [
+            {
+              "name": "401 - Protected route rejects a missing bearer token",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/products"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Bearer access token is required\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('error');",
+                  "pm.expect(body).not.to.have.property('data');",
+                  "pm.expect(body.message).to.eql('Bearer access token is required');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Protected route rejects an invalid bearer token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer invalid-token"
+              }
+            ],
+            "url": "{{baseUrl}}/products"
+          },
+          "response": [
+            {
+              "name": "401 - Protected route rejects an invalid bearer token",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer invalid-token"
+                  }
+                ],
+                "url": "{{baseUrl}}/products"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Invalid or expired access token\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('error');",
+                  "pm.expect(body).not.to.have.property('data');",
+                  "pm.expect(body.message).to.eql('Invalid or expired access token');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Setup catalog and warehouses",
+      "item": [
+        {
+          "name": "Create product with dynamic schema",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Phone\",\n  \"sku\": \"PHONE-{{runId}}\",\n  \"variantSchema\": {\n    \"color\": {\n      \"type\": \"string\",\n      \"required\": true,\n      \"values\": [\n        \"black\",\n        \"white\"\n      ]\n    },\n    \"storage\": {\n      \"type\": \"number\",\n      \"required\": true,\n      \"min\": 128,\n      \"max\": 512\n    },\n    \"refurbished\": {\n      \"type\": \"boolean\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 - Product created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/products",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Phone\",\n  \"sku\": \"PHONE-DEMO\",\n  \"variantSchema\": {\n    \"color\": {\n      \"type\": \"string\",\n      \"required\": true\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Product created successfully\",\n  \"data\": {\n    \"id\": \"11111111-1111-4111-8111-111111111111\",\n    \"name\": \"Phone\",\n    \"sku\": \"PHONE-DEMO\",\n    \"variantSchema\": {\n      \"color\": {\n        \"type\": \"string\",\n        \"required\": true\n      }\n    }\n  }\n}"
+            },
+            {
+              "name": "400 - Product validation error",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/products",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Phone\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Request validation failed\",\n  \"errors\": [\n    \"\\\"sku\\\" is required\",\n    \"\\\"variantSchema\\\" is required\"\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data.sku).to.eql(`PHONE-${pm.collectionVariables.get('runId')}`);",
+                  "pm.expect(body.data.variantSchema.storage.min).to.eql(128);",
+                  "pm.collectionVariables.set('productId', body.data.id);",
+                  "if (pm.environment && pm.environment.has('productId')) {",
+                  "  pm.environment.set('productId', body.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create valid variant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/products/{{productId}}/variants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"PHONE-BLACK-256-{{runId}}\",\n  \"attributes\": {\n    \"color\": \"black\",\n    \"storage\": 256,\n    \"refurbished\": false\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 - Variant created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/products/{{productId}}/variants",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sku\": \"PHONE-BLACK-256-DEMO\",\n  \"attributes\": {\n    \"color\": \"black\",\n    \"storage\": 256,\n    \"refurbished\": false\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Variant created successfully\",\n  \"data\": {\n    \"id\": \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\n    \"productId\": \"11111111-1111-4111-8111-111111111111\",\n    \"sku\": \"PHONE-BLACK-256-DEMO\",\n    \"attributes\": {\n      \"color\": \"black\",\n      \"storage\": 256,\n      \"refurbished\": false\n    }\n  }\n}"
+            },
+            {
+              "name": "400 - Variant schema mismatch",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/products/{{productId}}/variants",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sku\": \"PHONE-BAD-DEMO\",\n  \"attributes\": {\n    \"color\": \"blue\",\n    \"storage\": 64,\n    \"extra\": \"not allowed\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Variant attributes do not match product schema\",\n  \"errors\": [\n    \"\\\"color\\\" must be one of [black, white]\",\n    \"\\\"storage\\\" must be greater than or equal to 128\",\n    \"\\\"extra\\\" is not allowed\"\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data.productId).to.eql(pm.collectionVariables.get('productId'));",
+                  "pm.expect(body.data.attributes.storage).to.eql(256);",
+                  "pm.collectionVariables.set('variantId', body.data.id);",
+                  "if (pm.environment && pm.environment.has('variantId')) {",
+                  "  pm.environment.set('variantId', body.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Jakarta warehouse",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/warehouses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jakarta Warehouse\",\n  \"code\": \"JKT-{{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 - Create Jakarta warehouse",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/warehouses",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Jakarta Warehouse\",\n  \"code\": \"JKT-{{runId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Warehouse created successfully\",\n  \"data\": {\n    \"id\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\",\n    \"name\": \"Jakarta Warehouse\",\n    \"code\": \"JKT-DEMO\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data.code).to.eql(`JKT-${pm.collectionVariables.get('runId')}`);",
+                  "pm.collectionVariables.set('warehouseId', body.data.id);",
+                  "if (pm.environment && pm.environment.has('warehouseId')) {",
+                  "  pm.environment.set('warehouseId', body.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Bandung warehouse",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/warehouses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bandung Warehouse\",\n  \"code\": \"BDG-{{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 - Create Bandung warehouse",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/warehouses",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Bandung Warehouse\",\n  \"code\": \"BDG-{{runId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Warehouse created successfully\",\n  \"data\": {\n    \"id\": \"dddddddd-dddd-4ddd-8ddd-dddddddddddd\",\n    \"name\": \"Bandung Warehouse\",\n    \"code\": \"BDG-DEMO\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.collectionVariables.set('warehouseId2', body.data.id);",
+                  "if (pm.environment && pm.environment.has('warehouseId2')) {",
+                  "  pm.environment.set('warehouseId2', body.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Inventory happy path",
+      "item": [
+        {
+          "name": "Add 10 opening stock",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory/adjustments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"delta\": 10,\n  \"reason\": \"opening stock\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 - Add 10 opening stock",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory/adjustments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"delta\": 10,\n  \"reason\": \"opening stock\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Inventory adjusted successfully\",\n  \"data\": {\n    \"delta\": 10,\n    \"balanceAfter\": 10,\n    \"stockLevel\": {\n      \"quantity\": 10\n    }\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data.delta).to.eql(10);",
+                  "pm.expect(body.data.balanceAfter).to.eql(10);",
+                  "pm.expect(body.data.stockLevel.quantity).to.eql(10);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove 3 stock",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory/adjustments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"delta\": -3,\n  \"reason\": \"customer order\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 - Remove 3 stock",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory/adjustments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"delta\": -3,\n  \"reason\": \"customer order\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Inventory adjusted successfully\",\n  \"data\": {\n    \"delta\": -3,\n    \"balanceAfter\": 7,\n    \"stockLevel\": {\n      \"quantity\": 7\n    }\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data.balanceAfter).to.eql(7);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transfer 2 stock to Bandung",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory/transfers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"sourceWarehouseId\": \"{{warehouseId}}\",\n  \"targetWarehouseId\": \"{{warehouseId2}}\",\n  \"quantity\": 2,\n  \"reason\": \"rebalancing\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 - Transfer 2 stock to Bandung",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory/transfers",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"sourceWarehouseId\": \"{{warehouseId}}\",\n  \"targetWarehouseId\": \"{{warehouseId2}}\",\n  \"quantity\": 2,\n  \"reason\": \"rebalancing\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Stock transferred successfully\",\n  \"data\": {\n    \"sourceStock\": {\n      \"quantity\": 5\n    },\n    \"targetStock\": {\n      \"quantity\": 2\n    }\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data.sourceStock.quantity).to.eql(5);",
+                  "pm.expect(body.data.targetStock.quantity).to.eql(2);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List stock levels in both warehouses",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory?variantId={{variantId}}&page=1&limit=50"
+          },
+          "response": [
+            {
+              "name": "200 - List stock levels in both warehouses",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory?variantId={{variantId}}&page=1&limit=50"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Stock levels retrieved successfully\",\n  \"data\": [\n    {\n      \"warehouseId\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\",\n      \"quantity\": 5\n    },\n    {\n      \"warehouseId\": \"dddddddd-dddd-4ddd-8ddd-dddddddddddd\",\n      \"quantity\": 2\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"totalItems\": 2,\n    \"totalPages\": 1,\n    \"hasNextPage\": false,\n    \"hasPreviousPage\": false\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data).to.have.length(2);",
+                  "const quantities = Object.fromEntries(body.data.map(x => [x.warehouseId, x.quantity]));",
+                  "pm.expect(quantities[pm.collectionVariables.get('warehouseId')]).to.eql(5);",
+                  "pm.expect(quantities[pm.collectionVariables.get('warehouseId2')]).to.eql(2);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inventory summary reports total stock",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory/summary?variantId={{variantId}}&page=1&limit=50"
+          },
+          "response": [
+            {
+              "name": "200 - Inventory summary",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory/summary?variantId={{variantId}}&page=1&limit=50"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Inventory summary retrieved successfully\",\n  \"data\": {\n    \"variantId\": \"33333333-3333-4333-8333-333333333333\",\n    \"totalQuantity\": 7,\n    \"warehouses\": [\n      {\n        \"warehouseId\": \"44444444-4444-4444-8444-444444444444\",\n        \"quantity\": 5\n      },\n      {\n        \"warehouseId\": \"55555555-5555-4555-8555-555555555555\",\n        \"quantity\": 2\n      }\n    ]\n  },\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"totalItems\": 2,\n    \"totalPages\": 1,\n    \"hasNextPage\": false,\n    \"hasPreviousPage\": false\n  }\n}"
+            },
+            {
+              "name": "400 - Invalid variant ID",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory/summary?variantId=not-a-uuid"
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Request validation failed\",\n  \"errors\": [\n    \"\\\"variantId\\\" must be a valid GUID\"\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data.totalQuantity).to.eql(7);",
+                  "pm.expect(body.data.warehouses).to.have.length(2);",
+                  "pm.expect(body.pagination.totalItems).to.eql(2);",
+                  "pm.expect(body.pagination.hasNextPage).to.eql(false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adjustment ledger is complete and immutable",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory/adjustments?variantId={{variantId}}&page=1&limit=50"
+          },
+          "response": [
+            {
+              "name": "200 - Adjustment ledger is complete and immutable",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory/adjustments?variantId={{variantId}}&page=1&limit=50"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Inventory adjustments retrieved successfully\",\n  \"data\": [\n    {\n      \"delta\": 10,\n      \"balanceAfter\": 10\n    },\n    {\n      \"delta\": -3,\n      \"balanceAfter\": 7\n    },\n    {\n      \"delta\": -2,\n      \"balanceAfter\": 5\n    },\n    {\n      \"delta\": 2,\n      \"balanceAfter\": 2\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"totalItems\": 4,\n    \"totalPages\": 1,\n    \"hasNextPage\": false,\n    \"hasPreviousPage\": false\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data).to.have.length(4);",
+                  "pm.expect(body.data.map(x => x.delta)).to.have.members([10, -3, -2, 2]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List products includes the created variant",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/products?page=1&limit=50"
+          },
+          "response": [
+            {
+              "name": "200 - List products includes the created variant",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/products?page=1&limit=50"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Products retrieved successfully\",\n  \"data\": [\n    {\n      \"id\": \"11111111-1111-4111-8111-111111111111\",\n      \"variants\": [\n        {\n          \"id\": \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n        }\n      ]\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"totalItems\": 1,\n    \"totalPages\": 1,\n    \"hasNextPage\": false,\n    \"hasPreviousPage\": false\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "const product = body.data.find(x => x.id === pm.collectionVariables.get('productId'));",
+                  "pm.expect(product).to.be.an('object');",
+                  "pm.expect(product.variants.map(x => x.id)).to.include(pm.collectionVariables.get('variantId'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Validation and business errors",
+      "item": [
+        {
+          "name": "Malformed product ID returns 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/products/not-a-uuid/variants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"INVALID-{{runId}}\",\n  \"attributes\": {\n    \"color\": \"black\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 - Malformed product ID returns 400",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/products/not-a-uuid/variants",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sku\": \"INVALID-{{runId}}\",\n  \"attributes\": {\n    \"color\": \"black\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Request validation failed\",\n  \"errors\": [\n    \"\\\"productId\\\" must be a valid GUID\"\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('error');",
+                  "pm.expect(body).not.to.have.property('data');",
+                  "pm.expect(body.message).to.eql('Request validation failed');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Variant attributes must match dynamic schema",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/products/{{productId}}/variants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"PHONE-BAD-{{runId}}\",\n  \"attributes\": {\n    \"color\": \"blue\",\n    \"storage\": 64,\n    \"extra\": \"not allowed\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 - Variant attributes must match dynamic schema",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/products/{{productId}}/variants",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sku\": \"PHONE-BAD-{{runId}}\",\n  \"attributes\": {\n    \"color\": \"blue\",\n    \"storage\": 64,\n    \"extra\": \"not allowed\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Variant attributes do not match product schema\",\n  \"errors\": [\n    \"\\\"color\\\" must be one of [black, white]\",\n    \"\\\"storage\\\" must be greater than or equal to 128\",\n    \"\\\"extra\\\" is not allowed\"\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('error');",
+                  "pm.expect(body).not.to.have.property('data');",
+                  "pm.expect(body.message).to.eql('Variant attributes do not match product schema');",
+                  "pm.expect(body.errors.length).to.be.at.least(3);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Duplicate product SKU returns 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Duplicate Phone\",\n  \"sku\": \"PHONE-{{runId}}\",\n  \"variantSchema\": {\n    \"color\": {\n      \"type\": \"string\",\n      \"required\": true\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "409 - Duplicate product SKU returns 409",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/products",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Duplicate Phone\",\n  \"sku\": \"PHONE-{{runId}}\",\n  \"variantSchema\": {\n    \"color\": {\n      \"type\": \"string\",\n      \"required\": true\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"A resource with that SKU or code already exists\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('error');",
+                  "pm.expect(body).not.to.have.property('data');",
+                  "pm.expect(body.message).to.eql('A resource with that SKU or code already exists');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Zero adjustment is rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory/adjustments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"delta\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 - Zero adjustment is rejected",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory/adjustments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"delta\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Request validation failed\",\n  \"errors\": [\n    \"\\\"delta\\\" contains an invalid value\"\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('error');",
+                  "pm.expect(body).not.to.have.property('data');",
+                  "pm.expect(body.message).to.eql('Request validation failed');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Withdrawal cannot make stock negative",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory/adjustments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"delta\": -6,\n  \"reason\": \"must fail because balance is 5\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "409 - Withdrawal cannot make stock negative",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory/adjustments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"delta\": -6,\n  \"reason\": \"must fail because balance is 5\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Insufficient stock\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('error');",
+                  "pm.expect(body).not.to.have.property('data');",
+                  "pm.expect(body.message).to.eql('Insufficient stock');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify failed withdrawal leaves stock unchanged",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory?variantId={{variantId}}&warehouseId={{warehouseId}}&page=1&limit=50"
+          },
+          "response": [
+            {
+              "name": "200 - Verify failed withdrawal leaves stock unchanged",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory?variantId={{variantId}}&warehouseId={{warehouseId}}&page=1&limit=50"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Stock levels retrieved successfully\",\n  \"data\": [\n    {\n      \"warehouseId\": \"cccccccc-cccc-4ccc-8ccc-cccccccccccc\",\n      \"quantity\": 5\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"totalItems\": 1,\n    \"totalPages\": 1,\n    \"hasNextPage\": false,\n    \"hasPreviousPage\": false\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data).to.have.length(1);",
+                  "pm.expect(body.data[0].quantity).to.eql(5);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transfer source and target must differ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory/transfers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"sourceWarehouseId\": \"{{warehouseId}}\",\n  \"targetWarehouseId\": \"{{warehouseId}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "400 - Transfer source and target must differ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory/transfers",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"sourceWarehouseId\": \"{{warehouseId}}\",\n  \"targetWarehouseId\": \"{{warehouseId}}\",\n  \"quantity\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Source and target warehouses must differ\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('error');",
+                  "pm.expect(body).not.to.have.property('data');",
+                  "pm.expect(body.message).to.eql('Source and target warehouses must differ');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inventory query requires variantId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory"
+          },
+          "response": [
+            {
+              "name": "400 - Inventory query requires variantId",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory"
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Request validation failed\",\n  \"errors\": [\n    \"\\\"variantId\\\" is required\"\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('error');",
+                  "pm.expect(body).not.to.have.property('data');",
+                  "pm.expect(body.message).to.eql('Request validation failed');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown route returns JSON 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/does-not-exist"
+          },
+          "response": [
+            {
+              "name": "404 - Unknown route returns JSON 404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/does-not-exist"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Route not found\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('error');",
+                  "pm.expect(body).not.to.have.property('data');",
+                  "pm.expect(body.message).to.eql('Route not found');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Tenant isolation",
+      "item": [
+        {
+          "name": "Register tenant B owner",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantName\": \"Postman Tenant B {{runId}}\",\n  \"name\": \"Postman Tenant B Owner\",\n  \"email\": \"tenant-b-owner-{{runId}}@example.com\",\n  \"password\": \"correct horse battery staple\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 - Register tenant B owner",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/register",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tenantName\": \"Postman Tenant B {{runId}}\",\n  \"name\": \"Postman Tenant B Owner\",\n  \"email\": \"tenant-b-owner-{{runId}}@example.com\",\n  \"password\": \"correct horse battery staple\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"User and tenant registered successfully\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee\",\n      \"name\": \"Postman Tenant B Owner\",\n      \"email\": \"tenant-b-owner@example.com\"\n    },\n    \"tenant\": {\n      \"id\": \"ffffffff-ffff-4fff-8fff-ffffffffffff\",\n      \"name\": \"Postman Tenant B\"\n    },\n    \"membership\": {\n      \"id\": \"66666666-6666-4666-8666-666666666666\",\n      \"role\": \"OWNER\"\n    },\n    \"accessToken\": \"tenant-b-signed-access-token\",\n    \"tokenType\": \"Bearer\",\n    \"expiresIn\": 3600\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.collectionVariables.set('tenantBAccessToken', body.data.accessToken);",
+                  "if (pm.environment && pm.environment.has('tenantBAccessToken')) {",
+                  "  pm.environment.set('tenantBAccessToken', body.data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tenant B cannot list tenant A products",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tenantBAccessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/products"
+          },
+          "response": [
+            {
+              "name": "200 - Tenant B cannot list tenant A products",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tenantBAccessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/products"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Products retrieved successfully\",\n  \"data\": [],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"totalItems\": 0,\n    \"totalPages\": 0,\n    \"hasNextPage\": false,\n    \"hasPreviousPage\": false\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('ok');",
+                  "pm.expect(body).to.have.property('data');",
+                  "pm.expect(body.data).to.eql([]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tenant B cannot adjust tenant A resources",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tenantBAccessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory/adjustments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"delta\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "404 - Tenant B cannot adjust tenant A resources",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tenantBAccessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory/adjustments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"delta\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Variant not found\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('error');",
+                  "pm.expect(body).not.to.have.property('data');",
+                  "pm.expect(body.message).to.eql('Variant not found');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tenant B cannot read tenant A inventory",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tenantBAccessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/inventory?variantId={{variantId}}&page=1&limit=50"
+          },
+          "response": [
+            {
+              "name": "404 - Tenant B cannot read tenant A inventory",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tenantBAccessToken}}",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/inventory?variantId={{variantId}}&page=1&limit=50"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Variant not found\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('error');",
+                  "pm.expect(body).not.to.have.property('data');",
+                  "pm.expect(body.message).to.eql('Variant not found');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
