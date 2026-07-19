@@ -6,6 +6,8 @@ import {
   startApplication,
   type HttpServerLike,
 } from "../src/application/lifecycle";
+import { startupFailureMessage } from "../src/application/startup-error";
+import { RuntimeConfigurationError } from "../src/error/runtime-configuration-error";
 
 function deferred<T = void>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -29,6 +31,23 @@ function immediateServer(events: string[] = []): HttpServerLike {
     },
   };
 }
+
+test("startup reports safe configuration errors without leaking dependency details", () => {
+  assert.equal(
+    startupFailureMessage(
+      new RuntimeConfigurationError(
+        "AUTH_TOKEN_SECRET must contain exactly 64 hexadecimal characters",
+      ),
+    ),
+    "[startup] configuration error: AUTH_TOKEN_SECRET must contain exactly 64 hexadecimal characters",
+  );
+  assert.equal(
+    startupFailureMessage(
+      new Error("postgresql://user:password@database.internal/inventory"),
+    ),
+    "[startup] runtime dependencies unavailable",
+  );
+});
 
 test("startup listens only after PostgreSQL and Redis connect", async () => {
   const postgres = deferred();

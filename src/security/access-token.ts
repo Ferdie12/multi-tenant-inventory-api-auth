@@ -1,5 +1,7 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { TenantRole } from "@prisma/client";
+
+import { RuntimeConfigurationError } from "../error/runtime-configuration-error";
 
 export type AccessTokenPayload = {
   sub: string;
@@ -10,10 +12,7 @@ export type AccessTokenPayload = {
   exp: number;
 };
 
-export const DEVELOPMENT_AUTH_TOKEN_SECRET =
-  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-const TEST_SECRET =
-  "89abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567";
+let processTestSecret: Buffer | undefined;
 
 function usesRepeatedPattern(secret: string): boolean {
   for (const patternLength of [2, 4, 8, 16, 32]) {
@@ -28,29 +27,26 @@ export function authTokenSecret(
 ): Buffer {
   const secret = environment.AUTH_TOKEN_SECRET;
   if (environment.NODE_ENV === "test") {
-    return Buffer.from(TEST_SECRET, "hex");
+    processTestSecret ??= randomBytes(32);
+    return Buffer.from(processTestSecret);
   }
   if (!secret || !/^[0-9a-fA-F]{64}$/.test(secret)) {
-    throw new Error(
+    throw new RuntimeConfigurationError(
       "AUTH_TOKEN_SECRET must contain exactly 64 hexadecimal characters",
     );
   }
   if (new Set(secret.toLowerCase()).size === 1) {
-    throw new Error("AUTH_TOKEN_SECRET must not repeat one character");
-  }
-  if (
-    environment.NODE_ENV === "production" &&
-    secret.toLowerCase() === DEVELOPMENT_AUTH_TOKEN_SECRET
-  ) {
-    throw new Error(
-      "AUTH_TOKEN_SECRET development example cannot be used in production",
+    throw new RuntimeConfigurationError(
+      "AUTH_TOKEN_SECRET must not repeat one character",
     );
   }
   if (
     environment.NODE_ENV === "production" &&
     usesRepeatedPattern(secret.toLowerCase())
   ) {
-    throw new Error("AUTH_TOKEN_SECRET must not use a repeated pattern");
+    throw new RuntimeConfigurationError(
+      "AUTH_TOKEN_SECRET must not use a repeated pattern",
+    );
   }
   return Buffer.from(secret, "hex");
 }
@@ -58,7 +54,9 @@ export function authTokenSecret(
 function tokenLifetime(environment: NodeJS.ProcessEnv = process.env): number {
   const lifetime = Number(environment.AUTH_TOKEN_TTL_SECONDS ?? 3600);
   if (!Number.isInteger(lifetime) || lifetime < 60) {
-    throw new Error("AUTH_TOKEN_TTL_SECONDS must be an integer of at least 60");
+    throw new RuntimeConfigurationError(
+      "AUTH_TOKEN_TTL_SECONDS must be an integer of at least 60",
+    );
   }
   return lifetime;
 }

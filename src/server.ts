@@ -1,5 +1,6 @@
 import { createApp } from "./application/web";
 import { shutdownApplication, startApplication } from "./application/lifecycle";
+import { startupFailureMessage } from "./application/startup-error";
 
 const port = Number(process.env.PORT ?? 3000);
 
@@ -20,7 +21,7 @@ void startApplication({
     process.once("SIGINT", shutdown);
     process.once("SIGTERM", shutdown);
   })
-  .catch(() => {
-    console.error("[startup] runtime dependencies unavailable");
+  .catch((error: unknown) => {
+    console.error(startupFailureMessage(error));
     process.exitCode = 1;
   });

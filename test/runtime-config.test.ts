@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { redisUrl, trustProxyHops } from "../src/application/runtime-config";
-import {
-  DEVELOPMENT_AUTH_TOKEN_SECRET,
-  authTokenSecret,
-} from "../src/security/access-token";
+import { authTokenSecret } from "../src/security/access-token";
 import { createApp } from "../src/app";
+
+const developmentExampleSecret =
+  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 test("Redis configuration accepts only explicit Redis connection URLs", () => {
   assert.equal(
@@ -46,7 +46,7 @@ test("access-token secrets use 32 hexadecimal bytes and reject unsafe production
   assert.equal(
     authTokenSecret({
       NODE_ENV: "development",
-      AUTH_TOKEN_SECRET: DEVELOPMENT_AUTH_TOKEN_SECRET,
+      AUTH_TOKEN_SECRET: developmentExampleSecret,
     }).length,
     32,
   );
@@ -54,9 +54,9 @@ test("access-token secrets use 32 hexadecimal bytes and reject unsafe production
     () =>
       authTokenSecret({
         NODE_ENV: "production",
-        AUTH_TOKEN_SECRET: DEVELOPMENT_AUTH_TOKEN_SECRET,
+        AUTH_TOKEN_SECRET: developmentExampleSecret,
       }),
-    /development example cannot be used in production/,
+    /must not use a repeated pattern/,
   );
   assert.throws(
     () =>
@@ -84,7 +84,7 @@ test("access-token secrets use 32 hexadecimal bytes and reject unsafe production
   );
 });
 
-test("test environment uses an isolated deterministic token secret", () => {
+test("test environment uses one isolated token secret per process", () => {
   assert.deepEqual(
     authTokenSecret({
       NODE_ENV: "test",
