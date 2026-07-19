@@ -22,6 +22,7 @@
 ### Task 1: Password Policy and Canonical Email
 
 **Files:**
+
 - Create: `src/validation/identity.ts`
 - Modify: `src/validation/auth.ts`
 - Modify: `src/validation/member.ts`
@@ -29,49 +30,55 @@
 - Test: `test/inventory-completion.test.ts`
 
 **Interfaces:**
+
 - Produces: `emailInput`, `newPasswordInput`, and `loginPasswordInput` Joi schemas.
 - Consumes: `POST /auth/register`, `POST /auth/login`, and `POST /members`.
 
-- [ ] Add HTTP tests for the complete password matrix and uppercase member email login.
-- [ ] Run the focused tests and confirm they fail on the current length-only policy and member email behavior.
-- [ ] Implement the shared schemas and use them in auth/member validation.
-- [ ] Update existing test credentials to valid new passwords and rerun the focused tests to green.
+- [x] Add HTTP tests for the complete password matrix and uppercase member email login.
+- [x] Run the focused tests and confirm they fail on the current length-only policy and member email behavior.
+- [x] Implement the shared schemas and use them in auth/member validation.
+- [x] Update existing test credentials to valid new passwords and rerun the focused tests to green.
 
 ### Task 2: Versioned Scrypt and Legacy Rehash
 
 **Files:**
+
 - Modify: `src/security/password.ts`
 - Modify: `src/service/auth.ts`
 - Test: `test/auth.test.ts`
 
 **Interfaces:**
+
 - Produces: `hashPassword(password): Promise<string>` and `verifyPassword(password, encodedHash): Promise<{ matches: boolean; needsRehash: boolean }>`.
 - Consumes: legacy `scrypt$<salt>$<digest>` and v2 `scrypt$v2$32768$8$3$<salt>$<digest>` values.
 
-- [ ] Add a failing HTTP test that seeds a legacy hash, logs in, and observes a v2 replacement.
-- [ ] Add focused security-helper tests for v2 formatting and malformed/unsupported parameter rejection.
-- [ ] Implement explicit safe scrypt options, legacy verification, and the structured verification result.
-- [ ] Rehash a matching legacy credential during login; use target-cost dummy verification for absent users and failed legacy matches.
-- [ ] Rerun focused auth tests to green.
+- [x] Add a failing HTTP test that seeds a legacy hash, logs in, and observes a v2 replacement.
+- [x] Add focused security-helper tests for v2 formatting and malformed/unsupported parameter rejection.
+- [x] Implement explicit safe scrypt options, legacy verification, and the structured verification result.
+- [x] Rehash a matching legacy credential during login; use target-cost dummy verification for absent users and failed legacy matches.
+- [x] Rerun focused auth tests to green.
 
 ### Task 3: Login Failure Throttling
 
 **Files:**
+
 - Modify: `src/middleware/rate-limit.ts`
 - Modify: `src/routes/auth.ts`
 - Test: `test/api.test.ts`
 
 **Interfaces:**
+
 - Produces: configurable email and IP login limiters using the existing `express-rate-limit` package.
 - Consumes: normalized `req.body.email`, falling back safely for malformed input.
 
-- [ ] Add failing Supertest cases for email threshold, IP threshold, success skipping, and consistent 429 responses.
-- [ ] Implement injectable limiter factories and wire both before `loginController`.
-- [ ] Rerun focused API/auth tests to green.
+- [x] Add failing Supertest cases for email threshold, IP threshold, success skipping, and consistent 429 responses.
+- [x] Implement injectable limiter factories and wire both before `loginController`.
+- [x] Rerun focused API/auth tests to green.
 
 ### Task 4: Email Migration and Contract Artifacts
 
 **Files:**
+
 - Create: `prisma/migrations/20260719140000_auth_security_hardening/migration.sql`
 - Modify: `src/openapi.ts`
 - Modify: `README.md`
@@ -81,18 +88,19 @@
 - Test: `test/postman-collection.test.ts`
 
 **Interfaces:**
+
 - Produces: canonical lowercase database email invariant and public documentation matching the new password rules.
 
-- [ ] Add failing OpenAPI/Postman assertions for the new creation and backward-compatible login constraints.
-- [ ] Add a SQL migration that aborts on canonical collisions or overlength emails, canonicalizes valid rows, and adds the canonical email CHECK constraint.
-- [ ] Update schemas, examples, fixtures, and regenerate the Postman artifact.
-- [ ] Run test migration, focused contract tests, and migration validation.
+- [x] Add failing OpenAPI/Postman assertions for the new creation and backward-compatible login constraints.
+- [x] Add a SQL migration that aborts on canonical collisions or overlength emails, canonicalizes valid rows, and adds the canonical email CHECK constraint.
+- [x] Update schemas, examples, fixtures, and regenerate the Postman artifact.
+- [x] Run test migration, focused contract tests, and migration validation.
 
 ### Task 5: Full Verification and Review
 
-- [ ] Run `npm run db:migrate:test`.
-- [ ] Run `npm test`.
-- [ ] Run `npm run typecheck`.
-- [ ] Run `npm run build`.
-- [ ] Run Prettier checks and `git diff --check`.
-- [ ] Review every changed file for correctness, unnecessary abstraction, secret leakage, and accidental inclusion of `package.json`.
+- [x] Run `npm run db:migrate:test`.
+- [x] Run `npm test`.
+- [x] Run `npm run typecheck`.
+- [x] Run `npm run build`.
+- [x] Run Prettier checks and `git diff --check`.
+- [x] Review every changed file for correctness, unnecessary abstraction, secret leakage, and accidental inclusion of `package.json`.

@@ -10,6 +10,6 @@
 - **Warehouse**: A tenant-owned physical stock location.
 - **Stock level**: The current quantity of one variant at one warehouse.
 - **Warehouse inventory view**: The current stock levels registered at one warehouse, including levels whose quantity has returned to zero.
-- **Inventory adjustment**: An immutable record of a quantity change, resulting balance, and optional acting user for legacy API-key operations.
+- **Inventory adjustment**: An immutable record of a quantity change, resulting balance, and optional acting user for bearer-authenticated operations.
 - **Archive**: An inactive lifecycle state used instead of hard deletion. Archived resources are hidden from current views, their stock and ledger history remain intact, and their SKU or code stays permanently reserved.
 - **Idempotency key**: A tenant-scoped operation key that prevents retried adjustments or transfers from changing stock twice.

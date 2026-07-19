@@ -220,8 +220,8 @@ curl -X POST http://localhost:3000/products/PRODUCT_ID/variants \
 
 Import `output/postman/multi-tenant-inventory.postman_collection.json` into Postman
 to run the automated API test cases. Start the API, select the collection, then click
-**Run collection** and keep the requests in their existing order. Test scripts save API
-keys and resource IDs in collection variables automatically. Each run also creates a
+**Run collection** and keep the requests in their existing order. Test scripts save bearer
+access tokens and resource IDs in collection variables automatically. Each run also creates a
 unique suffix, so the collection can be run repeatedly without duplicate SKU or warehouse
 code conflicts.
 
