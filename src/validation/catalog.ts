@@ -1,7 +1,7 @@
 import Joi from "joi";
 
 import { variantSchemaInput } from "./variant";
-import { paginationInput } from "./common";
+import { paginationInput, searchInput } from "./common";
 import type { VariantSchema } from "../types/domain";
 
 export type ProductInput = { name: string; sku: string; variantSchema: VariantSchema };
@@ -10,7 +10,7 @@ export type VariantInput = { sku: string; attributes: Record<string, unknown> };
 export type VariantUpdateInput = { sku?: string; attributes?: Record<string, unknown>; version: number };
 export type ProductParams = { productId: string };
 export type VariantParams = { productId: string; variantId: string };
-export type ProductQuery = { page: number; limit: number };
+export type ProductQuery = { page: number; limit: number; search?: string };
 
 export const productInput = Joi.object({
   name: Joi.string().trim().min(1).max(200).required(),
@@ -44,4 +44,6 @@ export const variantParams = productParams.keys({
   variantId: Joi.string().guid({ version: "uuidv4" }).required(),
 });
 
-export const productQuery = paginationInput;
+export const productQuery = paginationInput.keys({
+  search: searchInput,
+});

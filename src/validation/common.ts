@@ -7,6 +7,8 @@ export const paginationInput = Joi.object({
   limit: Joi.number().integer().min(1).max(100).default(50)
 });
 
+export const searchInput = Joi.string().trim().max(200).allow("").optional();
+
 export function buildPagination(page: number, limit: number, totalItems: number) {
   const totalPages = Math.ceil(totalItems / limit);
   return {

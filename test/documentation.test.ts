@@ -235,6 +235,25 @@ test("OpenAPI documents every accepted request input and access requirement", as
   );
 
   for (const path of [
+    "/products",
+    "/warehouses",
+    "/warehouses/{warehouseId}/inventory",
+  ]) {
+    assert.ok(
+      parameterRefs(document, path, "get").includes(
+        "#/components/parameters/Search",
+      ),
+      `GET ${path} needs search`,
+    );
+  }
+  assert.ok(
+    !parameterRefs(document, "/members", "get").includes(
+      "#/components/parameters/Search",
+    ),
+    "GET /members must not advertise search",
+  );
+
+  for (const path of [
     "/inventory",
     "/inventory/summary",
     "/inventory/adjustments",
@@ -371,6 +390,7 @@ test("OpenAPI documents the Warehouse inventory view", async () => {
   assert.deepEqual(parameterRefs(document, path, "get"), [
     "#/components/parameters/Page",
     "#/components/parameters/Limit",
+    "#/components/parameters/Search",
   ]);
   assert.deepEqual(pathParameters, [
     { $ref: "#/components/parameters/WarehouseId" },

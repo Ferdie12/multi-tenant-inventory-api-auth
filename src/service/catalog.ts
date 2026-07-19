@@ -46,8 +46,30 @@ export async function createProduct(
   });
 }
 
-export async function listProducts(tenantId: string, { page, limit }: ProductQuery) {
-  const where = { tenantId, ...activeProduct };
+export async function listProducts(
+  tenantId: string,
+  { page, limit, search }: ProductQuery,
+) {
+  const where: Prisma.ProductWhereInput = {
+    tenantId,
+    ...activeProduct,
+    ...(search
+      ? {
+          OR: [
+            { name: { contains: search, mode: "insensitive" } },
+            { sku: { contains: search, mode: "insensitive" } },
+            {
+              variants: {
+                some: {
+                  ...activeVariant,
+                  sku: { contains: search, mode: "insensitive" },
+                },
+              },
+            },
+          ],
+        }
+      : {}),
+  };
   const skip = (page - 1) * limit;
   const [items, total] = await prisma.$transaction([
     prisma.product.findMany({

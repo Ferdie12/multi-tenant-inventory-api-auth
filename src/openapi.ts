@@ -111,7 +111,7 @@ const paths = {
       ...secured,
       ...documented("Products", "listProducts"),
       summary: "List active products",
-      parameters: parameterReferences("Page", "Limit"),
+      parameters: parameterReferences("Page", "Limit", "Search"),
       responses: { 200: response("Products") },
     },
     post: {
@@ -205,7 +205,7 @@ const paths = {
       ...secured,
       ...documented("Warehouses", "listWarehouses"),
       summary: "List active warehouses",
-      parameters: parameterReferences("Page", "Limit"),
+      parameters: parameterReferences("Page", "Limit", "Search"),
       responses: { 200: response("Warehouses") },
     },
     post: {
@@ -252,7 +252,7 @@ const paths = {
       summary: "List Warehouse Variant inventory",
       description:
         "Lists current Product and Variant Stock Levels registered at the Warehouse, including zero-quantity levels. totalQuantity covers all matching rows across all result pages.",
-      parameters: parameterReferences("Page", "Limit"),
+      parameters: parameterReferences("Page", "Limit", "Search"),
       responses: {
         200: response("Warehouse inventory"),
         404: response("Warehouse not found"),
@@ -441,6 +441,14 @@ export const openApiDocument = {
         in: "query",
         required: false,
         schema: { type: "integer", minimum: 1, maximum: 100, default: 50 },
+      },
+      Search: {
+        name: "search",
+        in: "query",
+        required: false,
+        description:
+          "Trimmed, case-insensitive partial match. Empty or whitespace-only values preserve the unfiltered result.",
+        schema: { type: "string", maxLength: 200, default: "" },
       },
       VariantIdFilter: {
         name: "variantId",

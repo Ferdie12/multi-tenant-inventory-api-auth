@@ -10,6 +10,8 @@ import type {
   TransferInput,
   TransferQuery,
   WarehouseInput,
+  WarehouseInventoryQuery,
+  WarehouseQuery,
   WarehouseUpdateInput,
 } from "../validation/inventory";
 
@@ -54,8 +56,22 @@ export async function createWarehouse(
   });
 }
 
-export async function listWarehouses(tenantId: string, { page, limit }: { page: number; limit: number }) {
-  const where = { tenantId, ...active };
+export async function listWarehouses(
+  tenantId: string,
+  { page, limit, search }: WarehouseQuery,
+) {
+  const where: Prisma.WarehouseWhereInput = {
+    tenantId,
+    ...active,
+    ...(search
+      ? {
+          OR: [
+            { name: { contains: search, mode: "insensitive" } },
+            { code: { contains: search, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
   const [items, total] = await prisma.$transaction([
     prisma.warehouse.findMany({
       where,
@@ -79,7 +95,7 @@ export async function getWarehouse(tenantId: string, warehouseId: string) {
 export async function getWarehouseInventory(
   tenantId: string,
   warehouseId: string,
-  { page, limit }: { page: number; limit: number },
+  { page, limit, search }: WarehouseInventoryQuery,
 ) {
   return prisma.$transaction(
     async (tx) => {
@@ -92,7 +108,27 @@ export async function getWarehouseInventory(
       const where: Prisma.StockLevelWhereInput = {
         tenantId,
         warehouseId,
-        variant: { ...active, product: active },
+        variant: {
+          ...active,
+          product: active,
+          ...(search
+            ? {
+                OR: [
+                  { sku: { contains: search, mode: "insensitive" } },
+                  {
+                    product: {
+                      name: { contains: search, mode: "insensitive" },
+                    },
+                  },
+                  {
+                    product: {
+                      sku: { contains: search, mode: "insensitive" },
+                    },
+                  },
+                ],
+              }
+            : {}),
+        },
       };
       const variants = await tx.stockLevel.findMany({
         where,

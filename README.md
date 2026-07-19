@@ -249,15 +249,15 @@ request's **Examples** menu in Postman to view a response without sending the re
 | `GET, POST`          | `/members`                                                             | List tenant members or create an ADMIN      |
 | `PATCH, DELETE`      | `/members/:membershipId`                                               | Change or remove an ADMIN membership        |
 | `POST`               | `/products`                                                            | Create a schema-driven product              |
-| `GET`                | `/products?page=1&limit=50`                                            | List products with variants and pagination  |
+| `GET`                | `/products?page=1&limit=50&search=linen`                               | List products with variants and pagination  |
 | `GET, PATCH, DELETE` | `/products/:productId`                                                 | Read, update, or archive a product          |
 | `POST`               | `/products/:productId/variants`                                        | Create and validate a variant               |
 | `GET`                | `/products/:productId/variants`                                        | List active product variants                |
 | `GET, PATCH, DELETE` | `/products/:productId/variants/:variantId`                             | Read, update, or archive a variant          |
 | `POST`               | `/warehouses`                                                          | Create a warehouse                          |
-| `GET`                | `/warehouses`                                                          | List active warehouses                      |
+| `GET`                | `/warehouses?page=1&limit=50&search=jakarta`                           | List active warehouses                      |
 | `GET, PATCH, DELETE` | `/warehouses/:warehouseId`                                             | Read, update, or archive a warehouse        |
-| `GET`                | `/warehouses/:warehouseId/inventory?page=1&limit=50`                   | List registered variants and total quantity |
+| `GET`                | `/warehouses/:warehouseId/inventory?page=1&limit=50&search=linen`      | List registered variants and total quantity |
 | `POST`               | `/inventory/adjustments`                                               | Atomically add or remove stock              |
 | `POST`               | `/inventory/transfers`                                                 | Atomically move stock between warehouses    |
 | `GET`                | `/inventory?variantId=...&warehouseId=...&page=1&limit=50`             | Read stock levels with pagination           |
@@ -300,6 +300,15 @@ List endpoints keep `data` as an array and return pagination metadata outside it
   }
 }
 ```
+
+The product, warehouse, and warehouse-inventory list endpoints accept an optional
+`search` query parameter. The value is trimmed and matched case-insensitively as a
+partial string; an empty or whitespace-only value preserves the unfiltered behavior.
+Product search covers product name, product SKU, and active variant SKU. Warehouse search
+covers warehouse name and code. Warehouse-inventory search covers product name, product
+SKU, and variant SKU. Pagination metadata and warehouse `totalQuantity` are calculated
+after the search filter. Dynamic JSON variant attributes are returned but are not part of
+the search contract.
 
 Global, login, and registration counters are shared through `REDIS_URL`; protected
 requests fail with `503` if Redis cannot enforce a limit. Login allows 10 failed responses

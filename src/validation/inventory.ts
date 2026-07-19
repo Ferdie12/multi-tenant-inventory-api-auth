@@ -1,9 +1,11 @@
 import Joi from "joi";
 
-import { paginationInput } from "./common";
+import { paginationInput, searchInput } from "./common";
 
 export type WarehouseInput = { name: string; code: string };
 export type WarehouseUpdateInput = { name?: string; code?: string; version: number };
+export type WarehouseQuery = { page: number; limit: number; search?: string };
+export type WarehouseInventoryQuery = { page: number; limit: number; search?: string };
 export type WarehouseParams = { warehouseId: string };
 export type AdjustmentInput = { variantId: string; warehouseId: string; delta: number; reason?: string | null };
 export type TransferInput = { variantId: string; sourceWarehouseId: string; targetWarehouseId: string; quantity: number; reason?: string | null };
@@ -31,6 +33,14 @@ export const warehouseUpdateInput = Joi.object({
 
 export const warehouseParams = Joi.object({
   warehouseId: Joi.string().guid({ version: "uuidv4" }).required(),
+});
+
+export const warehouseQuery = paginationInput.keys({
+  search: searchInput,
+});
+
+export const warehouseInventoryQuery = paginationInput.keys({
+  search: searchInput,
 });
 
 export const adjustmentInput = Joi.object({

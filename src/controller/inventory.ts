@@ -14,7 +14,7 @@ import {
   listTransfers,
   getTransfer,
 } from "../service/inventory";
-import { paginationInput, validate } from "../validation/common";
+import { validate } from "../validation/common";
 import {
   adjustmentInput,
   adjustmentParams,
@@ -24,7 +24,9 @@ import {
   transferParams,
   transferQuery,
   warehouseInput,
+  warehouseInventoryQuery,
   warehouseParams,
+  warehouseQuery,
   warehouseUpdateInput,
   type AdjustmentInput,
   type AdjustmentParams,
@@ -33,7 +35,9 @@ import {
   type TransferParams,
   type TransferQuery,
   type WarehouseInput,
+  type WarehouseInventoryQuery,
   type WarehouseParams,
+  type WarehouseQuery,
   type WarehouseUpdateInput,
 } from "../validation/inventory";
 import { sendSuccess } from "../response/api-response";
@@ -55,8 +59,8 @@ export async function createWarehouseController(req: Request, res: Response) {
 }
 
 export async function listWarehousesController(req: Request, res: Response) {
-  const pagination = validate<{ page: number; limit: number }>(paginationInput, req.query);
-  const result = await listWarehouses(req.tenantId, pagination);
+  const query = validate<WarehouseQuery>(warehouseQuery, req.query);
+  const result = await listWarehouses(req.tenantId, query);
   return sendSuccess(res, {
     message: "Warehouses retrieved successfully",
     data: result.items,
@@ -80,14 +84,14 @@ export async function getWarehouseInventoryController(
     warehouseParams,
     req.params,
   );
-  const pagination = validate<{ page: number; limit: number }>(
-    paginationInput,
+  const query = validate<WarehouseInventoryQuery>(
+    warehouseInventoryQuery,
     req.query,
   );
   const result = await getWarehouseInventory(
     req.tenantId,
     warehouseId,
-    pagination,
+    query,
   );
   const { pagination: responsePagination, ...data } = result;
   return sendSuccess(res, {
