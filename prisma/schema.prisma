@@ -61,6 +61,8 @@ model Product {
   variants      ProductVariant[]
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
+  archivedAt    DateTime?
+  version       Int              @default(1)
 
   @@unique([tenantId, sku])
   @@unique([id, tenantId])
@@ -80,6 +82,8 @@ model ProductVariant {
   transfers   StockTransfer[]
   createdAt   DateTime              @default(now())
   updatedAt   DateTime              @updatedAt
+  archivedAt  DateTime?
+  version     Int                   @default(1)
 
   @@unique([tenantId, sku])
   @@unique([id, tenantId])
@@ -98,6 +102,8 @@ model Warehouse {
   targetTransfers StockTransfer[]       @relation("TargetTransfers")
   createdAt       DateTime              @default(now())
   updatedAt       DateTime              @updatedAt
+  archivedAt      DateTime?
+  version         Int                   @default(1)
 
   @@unique([tenantId, code])
   @@unique([id, tenantId])
@@ -134,8 +140,10 @@ model InventoryAdjustment {
   performedByUserId String?        @db.Uuid
   performedByUser   User?          @relation("AdjustmentActor", fields: [performedByUserId], references: [id], onDelete: SetNull)
   createdAt         DateTime       @default(now())
+  idempotencyKey    String?
 
   @@index([tenantId, variantId, warehouseId, createdAt])
+  @@unique([tenantId, idempotencyKey])
 }
 
 model StockTransfer {
@@ -153,6 +161,8 @@ model StockTransfer {
   performedByUserId String?        @db.Uuid
   performedByUser   User?          @relation("TransferActor", fields: [performedByUserId], references: [id], onDelete: SetNull)
   createdAt         DateTime       @default(now())
+  idempotencyKey    String?
 
   @@index([tenantId, variantId, createdAt])
+  @@unique([tenantId, idempotencyKey])
 }
