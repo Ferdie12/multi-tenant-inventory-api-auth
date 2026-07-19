@@ -3,41 +3,143 @@ import { HttpError } from "../error/response-error.js";
 import { buildPagination } from "../validation/common.js";
 
 const MAX_STOCK_QUANTITY = 2147483647;
+const active = { archivedAt: null };
 
-export function createWarehouse(tenantId, data) {
+function conflict(message, code) {
+  return new HttpError(409, message, undefined, code);
+}
+
+function versionWhere(version) {
+  return version === undefined ? {} : { version };
+}
+
+function resourceNotFound(name) {
+  throw new HttpError(404, `${name} not found`);
+}
+
+export async function createWarehouse(tenantId, data) {
   return prisma.warehouse.create({ data: { ...data, tenantId } });
 }
 
-async function requireOwnedVariant(database, tenantId, variantId) {
-  const variant = await database.productVariant.findFirst({
-    where: { id: variantId, tenantId },
-    select: { id: true }
-  });
-  if (!variant) throw new HttpError(404, "Variant not found");
+export async function listWarehouses(tenantId, { page, limit }) {
+  const where = { tenantId, ...active };
+  const [items, total] = await prisma.$transaction([
+    prisma.warehouse.findMany({
+      where,
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.warehouse.count({ where }),
+  ]);
+  return { items, pagination: buildPagination(page, limit, total) };
 }
 
-async function requireOwnedWarehouse(database, tenantId, warehouseId) {
-  const warehouse = await database.warehouse.findFirst({
-    where: { id: warehouseId, tenantId },
-    select: { id: true }
+export async function getWarehouse(tenantId, warehouseId) {
+  const warehouse = await prisma.warehouse.findFirst({
+    where: { id: warehouseId, tenantId, ...active },
   });
-  if (!warehouse) throw new HttpError(404, "Warehouse not found");
+  if (!warehouse) resourceNotFound("Warehouse");
+  return warehouse;
+}
+
+export async function updateWarehouse(tenantId, warehouseId, input) {
+  if (input.code !== undefined) {
+    const warehouse = await prisma.warehouse.findFirst({
+      where: { id: warehouseId, tenantId, ...active },
+      include: {
+        _count: {
+          select: {
+            stockLevels: true,
+            adjustments: true,
+            sourceTransfers: true,
+            targetTransfers: true,
+          },
+        },
+      },
+    });
+    if (!warehouse) resourceNotFound("Warehouse");
+    const hasHistory = Object.values(warehouse._count).some(
+      (count) => count > 0,
+    );
+    if (input.code !== warehouse.code && hasHistory) {
+      throw conflict(
+        "Warehouse code cannot change after inventory history exists",
+        "WAREHOUSE_CODE_IMMUTABLE",
+      );
+    }
+  }
+  const result = await prisma.warehouse.updateMany({
+    where: {
+      id: warehouseId,
+      tenantId,
+      ...active,
+      ...versionWhere(input.version),
+    },
+    data: {
+      ...(input.name === undefined ? {} : { name: input.name }),
+      ...(input.code === undefined ? {} : { code: input.code }),
+      version: { increment: 1 },
+    },
+  });
+  if (result.count !== 1) {
+    const existing = await prisma.warehouse.findFirst({
+      where: { id: warehouseId, tenantId, ...active },
+    });
+    if (!existing) resourceNotFound("Warehouse");
+    throw conflict(
+      "Warehouse was modified by another request",
+      "CONCURRENT_MODIFICATION",
+    );
+  }
+  return getWarehouse(tenantId, warehouseId);
+}
+
+export async function archiveWarehouse(tenantId, warehouseId) {
+  return prisma.$transaction(async (tx) => {
+    const warehouse = await tx.warehouse.findFirst({
+      where: { id: warehouseId, tenantId, ...active },
+      include: { stockLevels: true },
+    });
+    if (!warehouse) resourceNotFound("Warehouse");
+    const stock = warehouse.stockLevels.reduce(
+      (sum, level) => sum + level.quantity,
+      0,
+    );
+    if (stock > 0)
+      throw conflict("Warehouse still contains stock", "WAREHOUSE_HAS_STOCK");
+    await tx.warehouse.update({
+      where: { id: warehouseId },
+      data: { archivedAt: new Date(), version: { increment: 1 } },
+    });
+  });
 }
 
 async function requireActingUser(database, tenantId, actor) {
   if (!actor) return null;
   const membership = await database.tenantMembership.findFirst({
-    where: {
-      id: actor.membershipId,
-      userId: actor.userId,
-      tenantId
-    },
-    select: { userId: true }
+    where: { id: actor.membershipId, userId: actor.userId, tenantId },
+    select: { userId: true },
   });
-  if (!membership) {
+  if (!membership)
     throw new HttpError(403, "User is not a member of this tenant");
-  }
   return membership.userId;
+}
+
+async function requireOwnedVariant(database, tenantId, variantId) {
+  const variant = await database.productVariant.findFirst({
+    where: { id: variantId, tenantId, ...active },
+    select: { id: true },
+  });
+  if (!variant) resourceNotFound("Variant");
+}
+
+async function requireOwnedWarehouse(database, tenantId, warehouseId) {
+  const warehouse = await database.warehouse.findFirst({
+    where: { id: warehouseId, tenantId, ...active },
+    select: { id: true },
+  });
+  if (!warehouse) resourceNotFound("Warehouse");
 }
 
 function allowedCurrentQuantity(delta) {
@@ -47,118 +149,171 @@ function allowedCurrentQuantity(delta) {
 }
 
 function rejectedAdjustment(delta) {
-  const message = delta < 0 ? "Insufficient stock" : "Stock limit exceeded";
-  return new HttpError(409, message);
-}
-
-function transferQuantityCondition(source, quantity) {
-  return source
-    ? { gte: quantity }
-    : { lte: MAX_STOCK_QUANTITY - quantity };
-}
-
-function transferQuantityChange(source, quantity) {
-  return source
-    ? { decrement: quantity }
-    : { increment: quantity };
+  return conflict(
+    delta < 0 ? "Insufficient stock" : "Stock limit exceeded",
+    delta < 0 ? "INSUFFICIENT_STOCK" : "STOCK_LIMIT_EXCEEDED",
+  );
 }
 
 export async function adjustInventory(tenantId, input, actor) {
   return prisma.$transaction(async (tx) => {
+    const key = input.idempotencyKey;
+    if (key) {
+      const previous = await tx.inventoryAdjustment.findFirst({
+        where: { tenantId, idempotencyKey: key },
+      });
+      if (previous) {
+        const samePayload =
+          previous.variantId === input.variantId &&
+          previous.warehouseId === input.warehouseId &&
+          previous.delta === input.delta &&
+          (previous.reason ?? null) === (input.reason ?? null);
+        if (!samePayload)
+          throw conflict(
+            "Idempotency key was already used with a different payload",
+            "IDEMPOTENCY_CONFLICT",
+          );
+        const stockLevel = await tx.stockLevel.findUnique({
+          where: {
+            tenantId_variantId_warehouseId: {
+              tenantId,
+              variantId: previous.variantId,
+              warehouseId: previous.warehouseId,
+            },
+          },
+        });
+        return {
+          ...previous,
+          stockLevel: { ...stockLevel, quantity: previous.balanceAfter },
+        };
+      }
+    }
     const performedByUserId = await requireActingUser(tx, tenantId, actor);
     await requireOwnedVariant(tx, tenantId, input.variantId);
     await requireOwnedWarehouse(tx, tenantId, input.warehouseId);
-
-    const key = {
+    const stockKey = {
       tenantId,
       variantId: input.variantId,
-      warehouseId: input.warehouseId
+      warehouseId: input.warehouseId,
     };
     await tx.stockLevel.upsert({
-      where: { tenantId_variantId_warehouseId: key },
-      create: { ...key, quantity: 0 },
-      update: {}
+      where: { tenantId_variantId_warehouseId: stockKey },
+      create: { ...stockKey, quantity: 0 },
+      update: {},
     });
-
     const updated = await tx.stockLevel.updateMany({
-      where: {
-        ...key,
-        quantity: allowedCurrentQuantity(input.delta)
-      },
-      data: { quantity: { increment: input.delta } }
+      where: { ...stockKey, quantity: allowedCurrentQuantity(input.delta) },
+      data: { quantity: { increment: input.delta } },
     });
-    if (updated.count !== 1) {
-      throw rejectedAdjustment(input.delta);
-    }
-
+    if (updated.count !== 1) throw rejectedAdjustment(input.delta);
     const stockLevel = await tx.stockLevel.findUnique({
-      where: { tenantId_variantId_warehouseId: key }
+      where: { tenantId_variantId_warehouseId: stockKey },
     });
     const adjustment = await tx.inventoryAdjustment.create({
       data: {
-        ...key,
+        ...stockKey,
         delta: input.delta,
         balanceAfter: stockLevel.quantity,
         reason: input.reason ?? null,
-        performedByUserId: performedByUserId ?? null
-      }
+        performedByUserId: performedByUserId ?? null,
+        idempotencyKey: key ?? null,
+      },
     });
-
     return { ...adjustment, stockLevel };
   });
 }
 
-export async function transferInventory(tenantId, input, actor) {
-  if (input.sourceWarehouseId === input.targetWarehouseId) {
-    throw new HttpError(400, "Source and target warehouses must differ");
-  }
+function transferCondition(source, quantity) {
+  return source ? { gte: quantity } : { lte: MAX_STOCK_QUANTITY - quantity };
+}
 
+export async function transferInventory(tenantId, input, actor) {
+  if (input.sourceWarehouseId === input.targetWarehouseId)
+    throw new HttpError(400, "Source and target warehouses must differ");
   return prisma.$transaction(async (tx) => {
+    const key = input.idempotencyKey;
+    if (key) {
+      const previous = await tx.stockTransfer.findFirst({
+        where: { tenantId, idempotencyKey: key },
+      });
+      if (previous) {
+        const samePayload =
+          previous.variantId === input.variantId &&
+          previous.sourceWarehouseId === input.sourceWarehouseId &&
+          previous.targetWarehouseId === input.targetWarehouseId &&
+          previous.quantity === input.quantity &&
+          (previous.reason ?? null) === (input.reason ?? null);
+        if (!samePayload)
+          throw conflict(
+            "Idempotency key was already used with a different payload",
+            "IDEMPOTENCY_CONFLICT",
+          );
+        const [sourceStock, targetStock] = await Promise.all([
+          tx.stockLevel.findUnique({
+            where: {
+              tenantId_variantId_warehouseId: {
+                tenantId,
+                variantId: previous.variantId,
+                warehouseId: previous.sourceWarehouseId,
+              },
+            },
+          }),
+          tx.stockLevel.findUnique({
+            where: {
+              tenantId_variantId_warehouseId: {
+                tenantId,
+                variantId: previous.variantId,
+                warehouseId: previous.targetWarehouseId,
+              },
+            },
+          }),
+        ]);
+        return { transfer: previous, sourceStock, targetStock };
+      }
+    }
     const performedByUserId = await requireActingUser(tx, tenantId, actor);
     await requireOwnedVariant(tx, tenantId, input.variantId);
     await requireOwnedWarehouse(tx, tenantId, input.sourceWarehouseId);
     await requireOwnedWarehouse(tx, tenantId, input.targetWarehouseId);
-
     const sourceKey = {
       tenantId,
       variantId: input.variantId,
-      warehouseId: input.sourceWarehouseId
+      warehouseId: input.sourceWarehouseId,
     };
     const targetKey = { ...sourceKey, warehouseId: input.targetWarehouseId };
     const locations = [
       { key: sourceKey, source: true },
-      { key: targetKey, source: false }
-    ].sort((left, right) => left.key.warehouseId.localeCompare(right.key.warehouseId));
-
-    for (const location of locations) {
+      { key: targetKey, source: false },
+    ].sort((a, b) => a.key.warehouseId.localeCompare(b.key.warehouseId));
+    for (const location of locations)
       await tx.stockLevel.upsert({
         where: { tenantId_variantId_warehouseId: location.key },
         create: { ...location.key, quantity: 0 },
-        update: {}
+        update: {},
       });
-    }
-
     for (const location of locations) {
       const updated = await tx.stockLevel.updateMany({
         where: {
           ...location.key,
-          quantity: transferQuantityCondition(location.source, input.quantity)
+          quantity: transferCondition(location.source, input.quantity),
         },
         data: {
-          quantity: transferQuantityChange(location.source, input.quantity)
-        }
+          quantity: location.source
+            ? { decrement: input.quantity }
+            : { increment: input.quantity },
+        },
       });
-      if (updated.count !== 1) {
-        const message = location.source ? "Insufficient stock" : "Stock limit exceeded";
-        throw new HttpError(409, message);
-      }
+      if (updated.count !== 1)
+        throw conflict(
+          location.source ? "Insufficient stock" : "Stock limit exceeded",
+          location.source ? "INSUFFICIENT_STOCK" : "STOCK_LIMIT_EXCEEDED",
+        );
     }
-
     const sourceStock = await tx.stockLevel.findUnique({
-      where: { tenantId_variantId_warehouseId: sourceKey }
+      where: { tenantId_variantId_warehouseId: sourceKey },
     });
     const targetStock = await tx.stockLevel.findUnique({
-      where: { tenantId_variantId_warehouseId: targetKey }
+      where: { tenantId_variantId_warehouseId: targetKey },
     });
     const transfer = await tx.stockTransfer.create({
       data: {
@@ -168,8 +323,9 @@ export async function transferInventory(tenantId, input, actor) {
         targetWarehouseId: input.targetWarehouseId,
         quantity: input.quantity,
         reason: input.reason ?? null,
-        performedByUserId: performedByUserId ?? null
-      }
+        performedByUserId: performedByUserId ?? null,
+        idempotencyKey: key ?? null,
+      },
     });
     await tx.inventoryAdjustment.createMany({
       data: [
@@ -178,84 +334,112 @@ export async function transferInventory(tenantId, input, actor) {
           delta: -input.quantity,
           balanceAfter: sourceStock.quantity,
           reason: `Transfer ${transfer.id} out`,
-          performedByUserId: performedByUserId ?? null
+          performedByUserId: performedByUserId ?? null,
         },
         {
           ...targetKey,
           delta: input.quantity,
           balanceAfter: targetStock.quantity,
           reason: `Transfer ${transfer.id} in`,
-          performedByUserId: performedByUserId ?? null
-        }
-      ]
+          performedByUserId: performedByUserId ?? null,
+        },
+      ],
     });
-
     return { transfer, sourceStock, targetStock };
   });
 }
 
+function paginationWhere(filters) {
+  return {
+    tenantId: filters.tenantId,
+    variantId: filters.variantId,
+    ...(filters.warehouseId ? { warehouseId: filters.warehouseId } : {}),
+  };
+}
+
 export async function listInventory(tenantId, filters) {
   await requireOwnedVariant(prisma, tenantId, filters.variantId);
-
-  const where = {
-    tenantId,
-    variantId: filters.variantId,
-    ...(filters.warehouseId ? { warehouseId: filters.warehouseId } : {})
-  };
+  const where = paginationWhere({ ...filters, tenantId });
   const [items, total] = await prisma.$transaction([
     prisma.stockLevel.findMany({
       where,
       include: { warehouse: true },
       orderBy: { warehouseId: "asc" },
       skip: (filters.page - 1) * filters.limit,
-      take: filters.limit
+      take: filters.limit,
     }),
-    prisma.stockLevel.count({ where })
+    prisma.stockLevel.count({ where }),
   ]);
-
   return {
     items,
-    pagination: buildPagination(filters.page, filters.limit, total)
+    pagination: buildPagination(filters.page, filters.limit, total),
   };
 }
 
 export async function listInventorySummary(tenantId, filters) {
   const result = await listInventory(tenantId, filters);
   const total = await prisma.stockLevel.aggregate({
-    where: {
-      tenantId,
-      variantId: filters.variantId,
-      ...(filters.warehouseId ? { warehouseId: filters.warehouseId } : {})
-    },
-    _sum: { quantity: true }
+    where: paginationWhere({ ...filters, tenantId }),
+    _sum: { quantity: true },
   });
   return {
     variantId: filters.variantId,
     totalQuantity: total._sum.quantity ?? 0,
     warehouses: result.items,
-    pagination: result.pagination
+    pagination: result.pagination,
   };
 }
 
 export async function listInventoryAdjustments(tenantId, filters) {
   await requireOwnedVariant(prisma, tenantId, filters.variantId);
-  const where = {
-    tenantId,
-    variantId: filters.variantId,
-    ...(filters.warehouseId ? { warehouseId: filters.warehouseId } : {})
-  };
+  const where = paginationWhere({ ...filters, tenantId });
   const [items, total] = await prisma.$transaction([
     prisma.inventoryAdjustment.findMany({
       where,
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       skip: (filters.page - 1) * filters.limit,
-      take: filters.limit
+      take: filters.limit,
     }),
-    prisma.inventoryAdjustment.count({ where })
+    prisma.inventoryAdjustment.count({ where }),
   ]);
-
   return {
     items,
-    pagination: buildPagination(filters.page, filters.limit, total)
+    pagination: buildPagination(filters.page, filters.limit, total),
   };
+}
+
+export async function getInventoryAdjustment(tenantId, adjustmentId) {
+  const adjustment = await prisma.inventoryAdjustment.findFirst({
+    where: { id: adjustmentId, tenantId },
+  });
+  if (!adjustment) resourceNotFound("Adjustment");
+  return adjustment;
+}
+
+export async function listTransfers(tenantId, filters) {
+  const where = {
+    tenantId,
+    ...(filters.variantId ? { variantId: filters.variantId } : {}),
+  };
+  const [items, total] = await prisma.$transaction([
+    prisma.stockTransfer.findMany({
+      where,
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      skip: (filters.page - 1) * filters.limit,
+      take: filters.limit,
+    }),
+    prisma.stockTransfer.count({ where }),
+  ]);
+  return {
+    items,
+    pagination: buildPagination(filters.page, filters.limit, total),
+  };
+}
+
+export async function getTransfer(tenantId, transferId) {
+  const transfer = await prisma.stockTransfer.findFirst({
+    where: { id: transferId, tenantId },
+  });
+  if (!transfer) resourceNotFound("Transfer");
+  return transfer;
 }

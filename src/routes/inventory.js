@@ -6,36 +6,95 @@ import {
   createWarehouseController,
   listAdjustmentsController,
   listStockLevelsController,
-  listStockSummaryController
+  listStockSummaryController,
+  listWarehousesController,
+  getWarehouseController,
+  updateWarehouseController,
+  archiveWarehouseController,
+  getAdjustmentController,
+  listTransfersController,
+  getTransferController,
 } from "../controller/inventory.js";
 import { requireTenant } from "../middleware/tenant.js";
 import { requireCatalogManager } from "../middleware/role.js";
 
 export const inventoryRouter = Router();
 
-inventoryRouter.post("/warehouses", requireTenant, requireCatalogManager, createWarehouseController);
+inventoryRouter.post(
+  "/warehouses",
+  requireTenant,
+  requireCatalogManager,
+  createWarehouseController,
+);
+inventoryRouter.get(
+  "/warehouses",
+  requireTenant,
+  requireCatalogManager,
+  listWarehousesController,
+);
+inventoryRouter.get(
+  "/warehouses/:warehouseId",
+  requireTenant,
+  requireCatalogManager,
+  getWarehouseController,
+);
+inventoryRouter.patch(
+  "/warehouses/:warehouseId",
+  requireTenant,
+  requireCatalogManager,
+  updateWarehouseController,
+);
+inventoryRouter.delete(
+  "/warehouses/:warehouseId",
+  requireTenant,
+  requireCatalogManager,
+  archiveWarehouseController,
+);
 inventoryRouter.post(
   "/inventory/adjustments",
   requireTenant,
   requireCatalogManager,
-  createAdjustmentController
+  createAdjustmentController,
 );
 inventoryRouter.post(
   "/inventory/transfers",
   requireTenant,
   requireCatalogManager,
-  createTransferController
+  createTransferController,
 );
 inventoryRouter.get(
   "/inventory/adjustments",
   requireTenant,
   requireCatalogManager,
-  listAdjustmentsController
+  listAdjustmentsController,
 );
-inventoryRouter.get("/inventory", requireTenant, requireCatalogManager, listStockLevelsController);
+inventoryRouter.get(
+  "/inventory/adjustments/:adjustmentId",
+  requireTenant,
+  requireCatalogManager,
+  getAdjustmentController,
+);
+inventoryRouter.get(
+  "/inventory/transfers",
+  requireTenant,
+  requireCatalogManager,
+  listTransfersController,
+);
+inventoryRouter.get(
+  "/inventory/transfers/:transferId",
+  requireTenant,
+  requireCatalogManager,
+  getTransferController,
+);
+inventoryRouter.get(
+  "/inventory",
+  requireTenant,
+  requireCatalogManager,
+  listStockLevelsController,
+);
 inventoryRouter.get(
   "/inventory/summary",
   requireTenant,
   requireCatalogManager,
-  listStockSummaryController
+  listStockSummaryController,
 );
