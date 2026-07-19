@@ -17,6 +17,7 @@ const httpMethods = new Set([
 ]);
 
 type OpenApiOperation = {
+  description?: string;
   operationId?: string;
   parameters?: OpenApiParameter[];
   requestBody?: {
@@ -310,4 +311,36 @@ test("OpenAPI documents password creation policy and legacy login compatibility"
   assert.match(loginPassword?.description ?? "", /legacy|backward/i);
   assert.equal(memberPassword?.minLength, 9);
   assert.equal(memberPassword?.maxLength, 128);
+});
+
+test("OpenAPI documents archive lifecycle rules and failure responses", async () => {
+  const response = await request(app).get("/openapi.json").expect(200);
+  const document = response.body as OpenApiDocument;
+  const archiveOperations = [
+    operation(document, "/products/{productId}", "delete"),
+    operation(
+      document,
+      "/products/{productId}/variants/{variantId}",
+      "delete",
+    ),
+    operation(document, "/warehouses/{warehouseId}", "delete"),
+  ];
+
+  for (const archiveOperation of archiveOperations) {
+    assert.deepEqual(Object.keys(archiveOperation.responses ?? {}), [
+      "204",
+      "404",
+      "409",
+    ]);
+    assert.match(archiveOperation.description ?? "", /stock.*zero/i);
+    assert.match(archiveOperation.description ?? "", /reserved/i);
+  }
+
+  const warehouseArchive = operation(
+    document,
+    "/warehouses/{warehouseId}",
+    "delete",
+  );
+  assert.match(warehouseArchive.description ?? "", /active inventory/i);
+  assert.match(warehouseArchive.description ?? "", /history/i);
 });

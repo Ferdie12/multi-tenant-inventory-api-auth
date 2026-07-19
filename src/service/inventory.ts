@@ -449,12 +449,23 @@ function paginationWhere(filters: { tenantId: string; variantId: string; warehou
   };
 }
 
+function currentInventoryWhere(filters: {
+  tenantId: string;
+  variantId: string;
+  warehouseId?: string;
+}) {
+  return {
+    ...paginationWhere(filters),
+    warehouse: active,
+  };
+}
+
 export async function listInventory(tenantId: string, filters: InventoryQuery) {
   await requireOwnedVariant(prisma, tenantId, filters.variantId);
   if (filters.warehouseId) {
     await requireOwnedWarehouse(prisma, tenantId, filters.warehouseId);
   }
-  const where = paginationWhere({ ...filters, tenantId });
+  const where = currentInventoryWhere({ ...filters, tenantId });
   const [items, total] = await prisma.$transaction([
     prisma.stockLevel.findMany({
       where,
@@ -474,7 +485,7 @@ export async function listInventory(tenantId: string, filters: InventoryQuery) {
 export async function listInventorySummary(tenantId: string, filters: InventoryQuery) {
   const result = await listInventory(tenantId, filters);
   const total = await prisma.stockLevel.aggregate({
-    where: paginationWhere({ ...filters, tenantId }),
+    where: currentInventoryWhere({ ...filters, tenantId }),
     _sum: { quantity: true },
   });
   return {

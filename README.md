@@ -259,6 +259,18 @@ request's **Examples** menu in Postman to view a response without sending the re
 | `GET`                | `/inventory/transfers`                                                 | List stock transfers                        |
 | `GET`                | `/inventory/transfers/:transferId`                                     | Read one tenant-owned transfer              |
 
+## Archive lifecycle
+
+Product, variant, and warehouse `DELETE` requests archive records instead of removing
+them permanently. A resource with positive stock returns `409 Conflict`; after its stock
+reaches zero, archive returns `204 No Content`. Archived resources no longer appear in
+active catalog, warehouse, inventory, or inventory-summary views, while adjustment and
+transfer history remains readable.
+
+Product SKUs, variant SKUs, and warehouse codes are permanent tenant-scoped identifiers.
+Archiving does not release them for reuse, so creating another resource with an archived
+identifier returns `409 Conflict`. Requests for an already archived resource return `404`.
+
 List endpoints keep `data` as an array and return pagination metadata outside it:
 
 ```json

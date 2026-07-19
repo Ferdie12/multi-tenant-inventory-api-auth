@@ -137,7 +137,13 @@ const paths = {
       ...secured,
       ...documented("Products", "archiveProduct"),
       summary: "Archive product",
-      responses: { 204: response("Archived") },
+      description:
+        "Archives the product and its active variants only when their total stock is zero. Archived product and variant SKUs remain reserved.",
+      responses: {
+        204: response("Archived"),
+        404: response("Product not found"),
+        409: response("Product still contains stock"),
+      },
     },
   },
   "/products/{productId}/variants": {
@@ -178,7 +184,13 @@ const paths = {
       ...secured,
       ...documented("Variants", "archiveVariant"),
       summary: "Archive variant",
-      responses: { 204: response("Archived") },
+      description:
+        "Archives the variant only when its stock is zero. The archived variant SKU remains reserved.",
+      responses: {
+        204: response("Archived"),
+        404: response("Product or variant not found"),
+        409: response("Variant still contains stock"),
+      },
     },
   },
   "/warehouses": {
@@ -216,7 +228,13 @@ const paths = {
       ...secured,
       ...documented("Warehouses", "archiveWarehouse"),
       summary: "Archive warehouse",
-      responses: { 204: response("Archived") },
+      description:
+        "Archives the warehouse only when its stock is zero. It is removed from active inventory views while adjustment and transfer history remain readable; the warehouse code remains reserved.",
+      responses: {
+        204: response("Archived"),
+        404: response("Warehouse not found"),
+        409: response("Warehouse still contains stock"),
+      },
     },
   },
   "/inventory": {

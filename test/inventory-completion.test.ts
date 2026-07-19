@@ -157,6 +157,175 @@ test("product and variant CRUD validates schema compatibility and archives safel
     .expect(404);
 });
 
+test("product and variant archives reject stock before succeeding at zero balance", async () => {
+  const tenant = await registerTenant(app, "CatalogArchiveStock");
+  const { product, variant } = await createCatalog(tenant);
+  const warehouse = (
+    await request(app)
+      .post("/warehouses")
+      .set(tenantHeaders(tenant))
+      .send({ name: "Jakarta", code: "JKT" })
+      .expect(201)
+  ).body.data;
+  const adjustment = {
+    variantId: variant.id,
+    warehouseId: warehouse.id,
+  };
+
+  await request(app)
+    .post("/inventory/adjustments")
+    .set(tenantHeaders(tenant))
+    .set("Idempotency-Key", "catalog-archive-opening")
+    .send({ ...adjustment, delta: 2 })
+    .expect(201);
+
+  const variantConflict = await request(app)
+    .delete(`/products/${product.id}/variants/${variant.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(409);
+  assert.equal(variantConflict.body.code, "VARIANT_HAS_STOCK");
+
+  const productConflict = await request(app)
+    .delete(`/products/${product.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(409);
+  assert.equal(productConflict.body.code, "PRODUCT_HAS_STOCK");
+
+  await request(app)
+    .post("/inventory/adjustments")
+    .set(tenantHeaders(tenant))
+    .set("Idempotency-Key", "catalog-archive-closing")
+    .send({ ...adjustment, delta: -2 })
+    .expect(201);
+  await request(app)
+    .delete(`/products/${product.id}/variants/${variant.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(204);
+  const variants = await request(app)
+    .get(`/products/${product.id}/variants`)
+    .set(tenantHeaders(tenant))
+    .expect(200);
+  assert.deepEqual(variants.body.data, []);
+  await request(app)
+    .delete(`/products/${product.id}/variants/${variant.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(404);
+  await request(app)
+    .delete(`/products/${product.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(204);
+  const products = await request(app)
+    .get("/products")
+    .set(tenantHeaders(tenant))
+    .expect(200);
+  assert.deepEqual(products.body.data, []);
+  await request(app)
+    .delete(`/products/${product.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(404);
+});
+
+test("archived product SKUs, variant SKUs, and warehouse codes remain reserved", async () => {
+  const tenant = await registerTenant(app, "ArchivedIdentifiers");
+  const { product, variant } = await createCatalog(tenant);
+  const warehouse = (
+    await request(app)
+      .post("/warehouses")
+      .set(tenantHeaders(tenant))
+      .send({ name: "Jakarta", code: "JKT" })
+      .expect(201)
+  ).body.data;
+
+  await request(app)
+    .delete(`/products/${product.id}/variants/${variant.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(204);
+
+  const replacementProduct = (
+    await request(app)
+      .post("/products")
+      .set(tenantHeaders(tenant))
+      .send({
+        name: "Replacement Phone",
+        sku: "PHONE-REPLACEMENT",
+        variantSchema: {
+          color: { type: "string", required: true, values: ["black", "white"] },
+        },
+      })
+      .expect(201)
+  ).body.data;
+  await request(app)
+    .post(`/products/${replacementProduct.id}/variants`)
+    .set(tenantHeaders(tenant))
+    .send({ sku: variant.sku, attributes: { color: "black" } })
+    .expect(409);
+
+  await request(app)
+    .delete(`/products/${product.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(204);
+  await request(app)
+    .post("/products")
+    .set(tenantHeaders(tenant))
+    .send({
+      name: "Reused Product SKU",
+      sku: product.sku,
+      variantSchema: {
+        color: { type: "string", required: true },
+      },
+    })
+    .expect(409);
+
+  await request(app)
+    .delete(`/warehouses/${warehouse.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(204);
+  await request(app)
+    .post("/warehouses")
+    .set(tenantHeaders(tenant))
+    .send({ name: "Replacement Jakarta", code: warehouse.code })
+    .expect(409);
+});
+
+test("a tenant cannot archive another tenant's catalog or warehouse resources", async () => {
+  const tenantA = await registerTenant(app, "ArchiveTenantA");
+  const tenantB = await registerTenant(app, "ArchiveTenantB");
+  const { product, variant } = await createCatalog(tenantA);
+  const warehouse = (
+    await request(app)
+      .post("/warehouses")
+      .set(tenantHeaders(tenantA))
+      .send({ name: "Jakarta", code: "JKT" })
+      .expect(201)
+  ).body.data;
+
+  await request(app)
+    .delete(`/products/${product.id}`)
+    .set(tenantHeaders(tenantB))
+    .expect(404);
+  await request(app)
+    .delete(`/products/${product.id}/variants/${variant.id}`)
+    .set(tenantHeaders(tenantB))
+    .expect(404);
+  await request(app)
+    .delete(`/warehouses/${warehouse.id}`)
+    .set(tenantHeaders(tenantB))
+    .expect(404);
+
+  await request(app)
+    .get(`/products/${product.id}`)
+    .set(tenantHeaders(tenantA))
+    .expect(200);
+  await request(app)
+    .get(`/products/${product.id}/variants/${variant.id}`)
+    .set(tenantHeaders(tenantA))
+    .expect(200);
+  await request(app)
+    .get(`/warehouses/${warehouse.id}`)
+    .set(tenantHeaders(tenantA))
+    .expect(200);
+});
+
 test("warehouse archive is stock-aware and adjustment idempotency prevents duplicates", async () => {
   const tenant = await registerTenant(app, "Inventory");
   const { variant } = await createCatalog(tenant);
@@ -201,6 +370,122 @@ test("warehouse archive is stock-aware and adjustment idempotency prevents dupli
     .set(tenantHeaders(tenant))
     .expect(409);
   assert.equal(archive.body.code, "WAREHOUSE_HAS_STOCK");
+});
+
+test("archived warehouses are hidden from active inventory while history remains readable", async () => {
+  const tenant = await registerTenant(app, "ArchivedWarehouseVisibility");
+  const { variant } = await createCatalog(tenant);
+  const warehouse = (
+    await request(app)
+      .post("/warehouses")
+      .set(tenantHeaders(tenant))
+      .send({ name: "Jakarta", code: "JKT" })
+      .expect(201)
+  ).body.data;
+  const activeWarehouse = (
+    await request(app)
+      .post("/warehouses")
+      .set(tenantHeaders(tenant))
+      .send({ name: "Bandung", code: "BDG" })
+      .expect(201)
+  ).body.data;
+  const adjustment = {
+    variantId: variant.id,
+    warehouseId: warehouse.id,
+  };
+
+  await request(app)
+    .post("/inventory/adjustments")
+    .set(tenantHeaders(tenant))
+    .set("Idempotency-Key", "archive-warehouse-opening")
+    .send({ ...adjustment, delta: 3 })
+    .expect(201);
+  const transfer = (
+    await request(app)
+      .post("/inventory/transfers")
+      .set(tenantHeaders(tenant))
+      .set("Idempotency-Key", "archive-warehouse-transfer")
+      .send({
+        variantId: variant.id,
+        sourceWarehouseId: warehouse.id,
+        targetWarehouseId: activeWarehouse.id,
+        quantity: 3,
+      })
+      .expect(201)
+  ).body.data.transfer;
+  await request(app)
+    .delete(`/warehouses/${warehouse.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(204);
+
+  await request(app)
+    .get(`/warehouses/${warehouse.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(404);
+  await request(app)
+    .delete(`/warehouses/${warehouse.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(404);
+
+  const warehouses = await request(app)
+    .get("/warehouses")
+    .set(tenantHeaders(tenant))
+    .expect(200);
+  assert.deepEqual(
+    warehouses.body.data.map(({ id }: { id: string }) => id),
+    [activeWarehouse.id],
+  );
+  assert.equal(warehouses.body.pagination.totalItems, 1);
+
+  const inventory = await request(app)
+    .get(`/inventory?variantId=${variant.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(200);
+  assert.deepEqual(
+    inventory.body.data.map(
+      ({ warehouseId, quantity }: { warehouseId: string; quantity: number }) => ({
+        warehouseId,
+        quantity,
+      }),
+    ),
+    [{ warehouseId: activeWarehouse.id, quantity: 3 }],
+  );
+  assert.equal(inventory.body.pagination.totalItems, 1);
+
+  const summary = await request(app)
+    .get(`/inventory/summary?variantId=${variant.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(200);
+  assert.deepEqual(
+    summary.body.data.warehouses.map(
+      ({ warehouseId, quantity }: { warehouseId: string; quantity: number }) => ({
+        warehouseId,
+        quantity,
+      }),
+    ),
+    [{ warehouseId: activeWarehouse.id, quantity: 3 }],
+  );
+  assert.equal(summary.body.data.totalQuantity, 3);
+  assert.equal(summary.body.pagination.totalItems, 1);
+
+  const history = await request(app)
+    .get(
+      `/inventory/adjustments?variantId=${variant.id}&warehouseId=${warehouse.id}`,
+    )
+    .set(tenantHeaders(tenant))
+    .expect(200);
+  assert.equal(history.body.data.length, 2);
+
+  const transfers = await request(app)
+    .get(`/inventory/transfers?variantId=${variant.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(200);
+  assert.equal(transfers.body.data.length, 1);
+  assert.equal(transfers.body.data[0].id, transfer.id);
+  await request(app)
+    .get(`/inventory/transfers/${transfer.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(200);
 });
 
 test("stock mutations require an idempotency key and archived ledgers remain readable", async () => {

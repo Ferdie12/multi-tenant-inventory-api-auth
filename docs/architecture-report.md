@@ -37,6 +37,11 @@ intentionally excluded because the selected scope is REST-only.
 - **Inventory safety:** stock changes run in a transaction with a guarded conditional
   update. Negative balances and integer overflow are rejected, and the adjustment ledger
   is written only after the stock update succeeds.
+- **Archive lifecycle:** products, variants, and warehouses can be archived only at zero
+  stock. Archived resources are excluded from current catalog and inventory views while
+  immutable adjustment and transfer history stays readable. Tenant-scoped product SKUs,
+  variant SKUs, and warehouse codes remain reserved after archive so one business
+  identifier never refers to multiple historical resources.
 - **Transfers:** moving stock between warehouses updates both balances and creates the
   transfer record plus paired ledger entries inside one interactive transaction. A failed
   source withdrawal or destination update rolls back the entire transfer.
