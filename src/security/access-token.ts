@@ -10,26 +10,64 @@ export type AccessTokenPayload = {
   exp: number;
 };
 
-const TEST_SECRET = "test-only-auth-secret-that-is-at-least-thirty-two-bytes";
+export const DEVELOPMENT_AUTH_TOKEN_SECRET =
+  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const TEST_SECRET =
+  "89abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567";
 
-function tokenSecret(): string {
-  const secret = process.env.AUTH_TOKEN_SECRET;
-  if (secret && secret.length >= 32) return secret;
-  if (process.env.NODE_ENV === "test") return TEST_SECRET;
-  throw new Error("AUTH_TOKEN_SECRET must contain at least 32 characters");
+function usesRepeatedPattern(secret: string): boolean {
+  for (const patternLength of [2, 4, 8, 16, 32]) {
+    const pattern = secret.slice(0, patternLength);
+    if (pattern.repeat(64 / patternLength) === secret) return true;
+  }
+  return false;
 }
 
-function tokenLifetime(): number {
-  const lifetime = Number(process.env.AUTH_TOKEN_TTL_SECONDS ?? 3600);
+export function authTokenSecret(
+  environment: NodeJS.ProcessEnv = process.env,
+): Buffer {
+  const secret = environment.AUTH_TOKEN_SECRET;
+  if (environment.NODE_ENV === "test") {
+    return Buffer.from(TEST_SECRET, "hex");
+  }
+  if (!secret || !/^[0-9a-fA-F]{64}$/.test(secret)) {
+    throw new Error(
+      "AUTH_TOKEN_SECRET must contain exactly 64 hexadecimal characters",
+    );
+  }
+  if (new Set(secret.toLowerCase()).size === 1) {
+    throw new Error("AUTH_TOKEN_SECRET must not repeat one character");
+  }
+  if (
+    environment.NODE_ENV === "production" &&
+    secret.toLowerCase() === DEVELOPMENT_AUTH_TOKEN_SECRET
+  ) {
+    throw new Error(
+      "AUTH_TOKEN_SECRET development example cannot be used in production",
+    );
+  }
+  if (
+    environment.NODE_ENV === "production" &&
+    usesRepeatedPattern(secret.toLowerCase())
+  ) {
+    throw new Error("AUTH_TOKEN_SECRET must not use a repeated pattern");
+  }
+  return Buffer.from(secret, "hex");
+}
+
+function tokenLifetime(environment: NodeJS.ProcessEnv = process.env): number {
+  const lifetime = Number(environment.AUTH_TOKEN_TTL_SECONDS ?? 3600);
   if (!Number.isInteger(lifetime) || lifetime < 60) {
     throw new Error("AUTH_TOKEN_TTL_SECONDS must be an integer of at least 60");
   }
   return lifetime;
 }
 
-export function assertAuthConfiguration() {
-  tokenSecret();
-  tokenLifetime();
+export function assertAuthConfiguration(
+  environment: NodeJS.ProcessEnv = process.env,
+) {
+  authTokenSecret(environment);
+  tokenLifetime(environment);
 }
 
 function encodeJson(value: object): string {
@@ -37,7 +75,9 @@ function encodeJson(value: object): string {
 }
 
 function signature(value: string): string {
-  return createHmac("sha256", tokenSecret()).update(value).digest("base64url");
+  return createHmac("sha256", authTokenSecret())
+    .update(value)
+    .digest("base64url");
 }
 
 export function createAccessToken({
@@ -60,7 +100,7 @@ export function createAccessToken({
     tenantId,
     role,
     iat: now,
-    exp: now + lifetime
+    exp: now + lifetime,
   });
   const unsignedToken = `${header}.${payload}`;
   return `${unsignedToken}.${signature(unsignedToken)}`;
@@ -78,15 +118,24 @@ export function verifyAccessToken(token: string): AccessTokenPayload | null {
   }
 
   try {
-    const header = JSON.parse(Buffer.from(parts[0], "base64url").toString()) as {
+    const header = JSON.parse(
+      Buffer.from(parts[0], "base64url").toString(),
+    ) as {
       alg?: string;
       typ?: string;
     };
-    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString()) as Partial<AccessTokenPayload>;
+    const payload = JSON.parse(
+      Buffer.from(parts[1], "base64url").toString(),
+    ) as Partial<AccessTokenPayload>;
     const now = Math.floor(Date.now() / 1000);
     if (header.alg !== "HS256" || header.typ !== "JWT") return null;
     if (!payload.sub || !payload.membershipId || !payload.tenantId) return null;
-    if (typeof payload.exp !== "number" || !Number.isInteger(payload.exp) || payload.exp <= now) return null;
+    if (
+      typeof payload.exp !== "number" ||
+      !Number.isInteger(payload.exp) ||
+      payload.exp <= now
+    )
+      return null;
     return payload as AccessTokenPayload;
   } catch {
     return null;

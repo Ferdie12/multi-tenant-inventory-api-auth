@@ -1,17 +1,26 @@
 import { createApp } from "./application/web";
-import { prisma } from "./application/database";
+import { shutdownApplication, startApplication } from "./application/lifecycle";
 
 const port = Number(process.env.PORT ?? 3000);
-const server = createApp().listen(port, () => {
-  console.log(`Inventory API listening on port ${port}`);
-});
 
-async function shutdown() {
-  server.close(async () => {
-    await prisma.$disconnect();
-    process.exit(0);
+void startApplication({
+  listen: () =>
+    createApp().listen(port, () => {
+      console.log(`Inventory API listening on port ${port}`);
+    }),
+})
+  .then((server) => {
+    const shutdown = () => {
+      void shutdownApplication({ server }).catch(() => {
+        console.error("[shutdown] failed to close runtime dependencies");
+        process.exitCode = 1;
+      });
+    };
+
+    process.once("SIGINT", shutdown);
+    process.once("SIGTERM", shutdown);
+  })
+  .catch(() => {
+    console.error("[startup] runtime dependencies unavailable");
+    process.exitCode = 1;
   });
-}
-
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);

@@ -13,6 +13,19 @@ intentionally excluded because the selected scope is REST-only.
   while esbuild emits a Node.js ESM production bundle.
 - **Prisma + PostgreSQL:** Prisma provides a readable data access layer while PostgreSQL
   provides UUIDs, relational constraints, composite uniqueness, and transactional updates.
+- **Redis-backed rate limiting:** one managed Redis client shares global, login-email,
+  login-IP, and registration counters across API instances. Redis failures return `503`
+  for rate-limited traffic rather than falling back to per-process memory. Test keys use a
+  process-specific namespace and cleanup never flushes the shared database.
+- **Runtime health and lifecycle:** `/health` and `/health/live` are dependency-free
+  liveness checks. `/health/ready` probes PostgreSQL and Redis concurrently with independent
+  one-second deadlines. Startup connects both dependencies before listening; SIGINT and
+  SIGTERM mark readiness unavailable, stop new connections, drain for up to ten seconds,
+  and then close both clients.
+- **Runtime secrets and proxy trust:** production access-token secrets must be random
+  32-byte values encoded as 64 hexadecimal characters, and the public development example
+  is rejected. Proxy trust is an explicit non-negative hop count rather than an unrestricted
+  boolean.
 - **User authentication:** registration creates a global user, tenant, and `OWNER`
   membership atomically. Passwords use salted scrypt hashes; short-lived bearer tokens use
   HMAC-SHA256 signatures and are accepted only while the referenced membership still exists.
@@ -53,4 +66,7 @@ The project has HTTP tests for registration, login, token tampering, membership 
 bearer tenant isolation, user audit identity, dynamic schema validation,
 duplicate SKUs, multiple warehouses, negative-stock rejection, concurrent withdrawals,
 atomic transfer rollback, total stock summaries, and integer limits.
+Runtime tests additionally cover Redis counter sharing and fail-closed behavior, registration
+quota semantics, liveness/readiness failures and deadlines, strict startup ordering, and
+idempotent graceful shutdown.
 Run `npm test` after configuring the separate `TEST_DATABASE_URL`.

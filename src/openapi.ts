@@ -22,8 +22,25 @@ const paths = {
   "/health": {
     get: {
       ...documented("System", "healthCheck"),
-      summary: "Health check",
-      responses: { 200: response("API is ready") },
+      summary: "Backward-compatible liveness check",
+      responses: { 200: response("API process is live") },
+    },
+  },
+  "/health/live": {
+    get: {
+      ...documented("System", "livenessCheck"),
+      summary: "Process liveness check",
+      responses: { 200: response("API process is live") },
+    },
+  },
+  "/health/ready": {
+    get: {
+      ...documented("System", "readinessCheck"),
+      summary: "PostgreSQL and Redis readiness check",
+      responses: {
+        200: response("API dependencies are ready"),
+        503: response("A runtime dependency is unavailable"),
+      },
     },
   },
   "/auth/register": {

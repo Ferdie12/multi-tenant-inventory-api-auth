@@ -5,17 +5,40 @@ import {
   loginController,
   registerController,
 } from "../controller/auth";
-import { createLoginRateLimiters } from "../middleware/rate-limit";
+import {
+  createLoginRateLimiters,
+  createRegistrationRateLimiter,
+  type RateLimiterOptions,
+} from "../middleware/rate-limit";
+import type { Options } from "express-rate-limit";
 import { requireUser } from "../middleware/user-auth";
 
-export const authRouter = Router();
+export type AuthRouterOptions = {
+  registration?: RateLimiterOptions;
+  login?: {
+    email?: Partial<Options>;
+    ip?: Partial<Options>;
+    scope?: string;
+  };
+};
 
-authRouter.post("/auth/register", registerController);
-const [loginEmailLimiter, loginIpLimiter] = createLoginRateLimiters();
-authRouter.post(
-  "/auth/login",
-  loginEmailLimiter,
-  loginIpLimiter,
-  loginController,
-);
-authRouter.get("/auth/me", requireUser, currentUserController);
+export function createAuthRouter(options: AuthRouterOptions = {}) {
+  const router = Router();
+  const [loginEmailLimiter, loginIpLimiter] = createLoginRateLimiters(
+    options.login,
+  );
+
+  router.post(
+    "/auth/register",
+    createRegistrationRateLimiter(options.registration),
+    registerController,
+  );
+  router.post(
+    "/auth/login",
+    loginEmailLimiter,
+    loginIpLimiter,
+    loginController,
+  );
+  router.get("/auth/me", requireUser, currentUserController);
+  return router;
+}

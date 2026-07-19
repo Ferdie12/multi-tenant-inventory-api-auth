@@ -1,10 +1,10 @@
 # Multi-tenant inventory REST API
 
-A strict TypeScript API using Node.js, Express, Joi, Prisma, and PostgreSQL. It supports authenticated users, tenant memberships and roles, tenant-isolated products, dynamic variant schemas, multiple warehouses, atomic stock adjustments, and an immutable adjustment ledger.
+A strict TypeScript API using Node.js, Express, Joi, Prisma, PostgreSQL, and Redis. It supports authenticated users, tenant memberships and roles, tenant-isolated products, dynamic variant schemas, multiple warehouses, atomic stock adjustments, and an immutable adjustment ledger.
 
 ## Setup
 
-Requirements: Node.js 22+ and a running PostgreSQL server. Docker is not required.
+Requirements: Node.js 22+, PostgreSQL, and Redis. Docker is not required. Start Redis with your operating system's service manager or run `redis-server` locally before starting the API.
 
 Create separate application and test databases with your PostgreSQL administrator user:
 
@@ -32,9 +32,13 @@ The expected environment variables are:
 DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/inventory?schema=public"
 TEST_DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/inventory_test?schema=public"
 PORT=3000
+REDIS_URL="redis://localhost:6379/0"
+TRUST_PROXY=0
 RATE_LIMIT_WINDOW_MS=60000
 RATE_LIMIT_MAX=1000
-AUTH_TOKEN_SECRET="replace-with-at-least-32-random-characters"
+REGISTER_RATE_LIMIT_WINDOW_MS=3600000
+REGISTER_RATE_LIMIT_MAX=15
+AUTH_TOKEN_SECRET="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 AUTH_TOKEN_TTL_SECONDS=3600
 ```
 
@@ -42,11 +46,27 @@ AUTH_TOKEN_TTL_SECONDS=3600
 because the test suite clears its data between cases. Tests refuse to start unless the
 test URL points to a different database whose name contains `test`.
 
+The documented token secret is intentionally usable only for local development and tests.
+Production requires a different random 32-byte secret encoded as exactly 64 hexadecimal
+characters. Generate one with `openssl rand -hex 32` and store it in your deployment's
+secret manager. The process rejects the public example, placeholders, repeated-character
+values, non-hex values, and incorrect lengths when `NODE_ENV=production`.
+
+`TRUST_PROXY` is the number of trusted reverse-proxy hops and defaults to `0`. Set it to
+the exact hop count for your deployment; boolean values such as `true` are rejected.
+
 After startup, verify the API:
 
 ```bash
 curl http://localhost:3000/health
+curl http://localhost:3000/health/ready
 ```
+
+`/health` and `/health/live` report only process liveness. `/health/ready` checks PostgreSQL
+and Redis concurrently with a one-second deadline and returns a generic `503` if either is
+unavailable. The server connects to both dependencies before listening. During SIGINT or
+SIGTERM it stops accepting requests, allows active requests up to ten seconds to finish,
+and then closes PostgreSQL and Redis.
 
 The server listens on `PORT=3000` by default.
 
@@ -82,7 +102,8 @@ npm audit --omit=dev
 ## Code map
 
 - `src/application/web.ts` assembles Express; `src/app.ts` is a compatibility export.
-- `src/application/database.ts` owns the Prisma client.
+- `src/application/database.ts` and `src/application/redis.ts` own the shared runtime clients.
+- `src/application/lifecycle.ts` coordinates dependency startup and graceful shutdown.
 - `src/routes/` wires HTTP endpoints to thin controllers.
 - `src/controller/` translates validated HTTP input into service calls and responses.
 - `src/service/` contains catalog and atomic inventory business rules.
@@ -213,7 +234,8 @@ request's **Examples** menu in Postman to view a response without sending the re
 
 | Method               | Path                                                                   | Purpose                                     |
 | -------------------- | ---------------------------------------------------------------------- | ------------------------------------------- |
-| `GET`                | `/health`                                                              | Health check                                |
+| `GET`                | `/health`, `/health/live`                                              | Process liveness                            |
+| `GET`                | `/health/ready`                                                        | PostgreSQL and Redis readiness              |
 | `POST`               | `/auth/register`                                                       | Create a tenant and its first owner user    |
 | `POST`               | `/auth/login`                                                          | Authenticate a user for a tenant membership |
 | `GET`                | `/auth/me`                                                             | Read the active user, tenant, and role      |
@@ -252,7 +274,12 @@ List endpoints keep `data` as an array and return pagination metadata outside it
 }
 ```
 
-Requests are limited by `RATE_LIMIT_MAX` within `RATE_LIMIT_WINDOW_MS` milliseconds.
+Global, login, and registration counters are shared through `REDIS_URL`; protected
+requests fail with `503` if Redis cannot enforce a limit. Login allows 10 failed responses
+per canonical email and 50 failed responses per IP every 15 minutes, while successful
+login responses do not consume quota. Registration allows 15 attempts per IP per hour and
+counts both successful and failed requests because password hashing is expensive. Member
+creation has no dedicated limiter beyond the global limiter and authorization checks.
 
 Adjustment example:
 

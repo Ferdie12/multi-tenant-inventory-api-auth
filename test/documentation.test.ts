@@ -24,6 +24,7 @@ type OpenApiOperation = {
     content?: Record<string, { schema?: OpenApiSchema }>;
   };
   security?: Array<Record<string, string[]>>;
+  responses?: Record<string, unknown>;
   tags?: string[];
 };
 
@@ -97,7 +98,7 @@ test("OpenAPI groups every operation by domain with a stable operation ID", asyn
     "Adjustments",
     "Transfers",
   ]);
-  assert.equal(documentedOperations.length, 31);
+  assert.equal(documentedOperations.length, 33);
 
   for (const { method, operation, path } of documentedOperations) {
     assert.equal(
@@ -121,6 +122,18 @@ test("OpenAPI groups every operation by domain with a stable operation ID", asyn
   assert.equal(new Set(operationIds).size, operationIds.length);
 
   assert.deepEqual(operation(document, "/health", "get").tags, ["System"]);
+  assert.equal(
+    operation(document, "/health/live", "get").operationId,
+    "livenessCheck",
+  );
+  assert.equal(
+    operation(document, "/health/ready", "get").operationId,
+    "readinessCheck",
+  );
+  assert.deepEqual(
+    Object.keys(operation(document, "/health/ready", "get").responses ?? {}),
+    ["200", "503"],
+  );
   assert.deepEqual(operation(document, "/auth/register", "post").tags, [
     "Authentication",
   ]);
@@ -261,6 +274,8 @@ test("OpenAPI documents every accepted request input and access requirement", as
 
   const publicOperations = new Set([
     "GET /health",
+    "GET /health/live",
+    "GET /health/ready",
     "POST /auth/register",
     "POST /auth/login",
   ]);

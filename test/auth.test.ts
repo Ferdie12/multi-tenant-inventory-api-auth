@@ -5,8 +5,11 @@ import { randomBytes, scrypt as scryptCallback } from "node:crypto";
 import request from "supertest";
 
 import { prisma } from "../src/application/database";
+import { closeRedis } from "../src/application/redis";
 import { createApp } from "../src/app";
+import { createAuthRouter } from "../src/routes/auth";
 import { resetTestDatabase } from "./support/database";
+import { clearTestRateLimitKeys } from "./support/redis";
 
 const app = createApp();
 const scrypt = promisify(scryptCallback);
@@ -17,9 +20,12 @@ before(async () => {
 
 beforeEach(async () => {
   await resetTestDatabase();
+  await clearTestRateLimitKeys();
 });
 
 after(async () => {
+  await clearTestRateLimitKeys();
+  await closeRedis();
   await prisma.$disconnect();
 });
 
@@ -42,6 +48,31 @@ test("registration creates an owner user and returns a bearer token", async () =
   assert.ok(response.body.data.accessToken);
   assert.equal("password" in response.body.data.user, false);
   assert.equal("passwordHash" in response.body.data.user, false);
+});
+
+test("registration limiter counts successful requests", async () => {
+  const limitedApp = createApp({
+    authRouter: createAuthRouter({
+      registration: { limit: 1, scope: "registration-success-test" },
+    }),
+  });
+  const payload = {
+    tenantName: "Limited Store",
+    name: "Owner",
+    email: "limited@example.com",
+    password: "Correct horse battery staple!",
+  };
+
+  await request(limitedApp).post("/auth/register").send(payload).expect(201);
+  const response = await request(limitedApp)
+    .post("/auth/register")
+    .send({ ...payload, email: "limited-second@example.com" })
+    .expect(429);
+
+  assert.deepEqual(response.body, {
+    status: "error",
+    message: "Too many requests",
+  });
 });
 
 test("registration enforces the new password policy using Unicode code points", async () => {

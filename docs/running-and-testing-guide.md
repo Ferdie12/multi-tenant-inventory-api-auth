@@ -3,7 +3,7 @@
 ## 1. Project scope
 
 This project is a REST-only multi-tenant inventory API built with strict TypeScript, Node.js, Express,
-Prisma, PostgreSQL, and Joi. It demonstrates authenticated users with tenant memberships,
+Prisma, PostgreSQL, Redis, and Joi. It demonstrates authenticated users with tenant memberships,
 dynamic product variant schemas, tenant-isolated catalog data, stock per warehouse,
 atomic adjustments, and atomic warehouse transfers.
 
@@ -12,6 +12,7 @@ atomic adjustments, and atomic warehouse transfers.
 - Node.js 22 or newer
 - npm
 - PostgreSQL running locally
+- Redis running locally
 - Postman for the guided API demonstration
 
 Docker and GraphQL are intentionally not used.
@@ -33,12 +34,25 @@ in both URLs.
 DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/inventory?schema=public"
 TEST_DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/inventory_test?schema=public"
 PORT=3000
-AUTH_TOKEN_SECRET="replace-with-at-least-32-random-characters"
+REDIS_URL="redis://localhost:6379/0"
+TRUST_PROXY=0
+RATE_LIMIT_WINDOW_MS=60000
+RATE_LIMIT_MAX=1000
+REGISTER_RATE_LIMIT_WINDOW_MS=3600000
+REGISTER_RATE_LIMIT_MAX=15
+AUTH_TOKEN_SECRET="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 AUTH_TOKEN_TTL_SECONDS=3600
 ```
 
 The databases are deliberately separate because integration tests clear test data.
 The test guard refuses to reset the application database.
+
+Start Redis through your system service or with `redis-server`. The single `REDIS_URL`
+is used for every limiter; tests isolate their keys by process prefix and never clear the
+whole Redis database. The public hexadecimal token secret above is for local use only.
+For production, generate a different secret with `openssl rand -hex 32` and keep it in a
+secret manager. Set `TRUST_PROXY` to the exact number of reverse-proxy hops, leaving it at
+`0` when the API receives traffic directly.
 
 ## 4. Install, migrate, and run
 
@@ -51,7 +65,17 @@ npm test
 npm run dev
 ```
 
-Verify startup with `curl http://localhost:3000/health`.
+Verify liveness with `curl http://localhost:3000/health/live` and dependency readiness
+with `curl http://localhost:3000/health/ready`. The compatibility route `/health` remains
+a liveness check. Readiness returns `503` when PostgreSQL or Redis cannot respond within
+one second. Startup does not listen until both dependencies connect; shutdown drains active
+requests for at most ten seconds before closing both clients.
+
+Redis stores the global and authentication counters. A Redis outage therefore fails
+rate-limited requests closed with `503`, instead of silently disabling protection.
+Registration permits 15 requests per IP per hour and counts successes and failures. Login
+permits 10 failures per canonical email and 50 failures per IP per 15 minutes. There is no
+extra member-creation limiter beyond the global limiter and owner authorization.
 
 ## 5. Postman demonstration
 
