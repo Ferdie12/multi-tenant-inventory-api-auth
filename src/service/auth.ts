@@ -50,7 +50,12 @@ export async function register(input: RegisterInput) {
       });
       const membership = await tx.tenantMembership.create({
         data: { userId: user.id, tenantId: tenant.id, role: "OWNER" },
-        include: {
+        select: {
+          id: true,
+          userId: true,
+          tenantId: true,
+          role: true,
+          sessionGeneration: true,
           tenant: { select: { id: true, name: true, createdAt: true } },
         },
       });
