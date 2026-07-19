@@ -1,5 +1,7 @@
 import test, { after, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { promisify } from "node:util";
+import { randomBytes, scrypt as scryptCallback } from "node:crypto";
 import request from "supertest";
 
 import { prisma } from "../src/application/database";
@@ -7,6 +9,7 @@ import { createApp } from "../src/app";
 import { resetTestDatabase } from "./support/database";
 
 const app = createApp();
+const scrypt = promisify(scryptCallback);
 
 before(async () => {
   await prisma.$connect();
@@ -27,7 +30,7 @@ test("registration creates an owner user and returns a bearer token", async () =
       tenantName: "Acme Store",
       name: "Owner",
       email: "OWNER@EXAMPLE.COM",
-      password: "correct horse battery staple",
+      password: "Correct horse battery staple!",
     })
     .expect(201);
 
@@ -41,6 +44,39 @@ test("registration creates an owner user and returns a bearer token", async () =
   assert.equal("passwordHash" in response.body.data.user, false);
 });
 
+test("registration enforces the new password policy using Unicode code points", async () => {
+  const invalidPasswords = [
+    "Passwor!",
+    "lowercase-password!",
+    "UppercasePassword",
+    "Password!\nValue",
+  ];
+
+  for (const [index, password] of invalidPasswords.entries()) {
+    await request(app)
+      .post("/auth/register")
+      .send({
+        tenantName: `Invalid Password Store ${index}`,
+        name: "Owner",
+        email: `invalid-password-${index}@example.com`,
+        password,
+      })
+      .expect(400);
+  }
+
+  for (const [index, password] of ["Password!", "Épassword!"].entries()) {
+    await request(app)
+      .post("/auth/register")
+      .send({
+        tenantName: `Valid Password Store ${index}`,
+        name: "Owner",
+        email: `valid-password-${index}@example.com`,
+        password,
+      })
+      .expect(201);
+  }
+});
+
 test("registered user can log in with only email and password", async () => {
   const registration = (
     await request(app)
@@ -49,7 +85,7 @@ test("registered user can log in with only email and password", async () => {
         tenantName: "Acme Store",
         name: "Owner",
         email: "owner@example.com",
-        password: "correct horse battery staple",
+        password: "Correct horse battery staple!",
       })
       .expect(201)
   ).body.data;
@@ -58,7 +94,7 @@ test("registered user can log in with only email and password", async () => {
     .post("/auth/login")
     .send({
       email: "owner@example.com",
-      password: "correct horse battery staple",
+      password: "Correct horse battery staple!",
     })
     .expect(200);
 
@@ -76,7 +112,7 @@ test("database prevents one user from belonging to a second tenant", async () =>
         tenantName: "Acme Store",
         name: "Owner",
         email: "owner@example.com",
-        password: "correct horse battery staple",
+        password: "Correct horse battery staple!",
       })
       .expect(201)
   ).body.data;
@@ -88,7 +124,7 @@ test("database prevents one user from belonging to a second tenant", async () =>
         tenantName: "Second Store",
         name: "Second Owner",
         email: "second-owner@example.com",
-        password: "correct horse battery staple",
+        password: "Correct horse battery staple!",
       })
       .expect(201)
   ).body.data;
@@ -113,7 +149,7 @@ test("authenticated user can inspect the active tenant membership", async () => 
         tenantName: "Acme Store",
         name: "Owner",
         email: "owner@example.com",
-        password: "correct horse battery staple",
+        password: "Correct horse battery staple!",
       })
       .expect(201)
   ).body.data;
@@ -138,7 +174,7 @@ test("login rejects an incorrect password without revealing account details", as
         tenantName: "Acme Store",
         name: "Owner",
         email: "owner@example.com",
-        password: "correct horse battery staple",
+        password: "Correct horse battery staple!",
       })
       .expect(201)
   ).body.data;
@@ -154,12 +190,46 @@ test("login rejects an incorrect password without revealing account details", as
   assert.equal(response.body.message, "Invalid email or password");
 });
 
+test("successful login rehashes a legacy password to the versioned format", async () => {
+  const registration = (
+    await request(app)
+      .post("/auth/register")
+      .send({
+        tenantName: "Legacy Store",
+        name: "Legacy Owner",
+        email: "legacy@example.com",
+        password: "Modern-password!",
+      })
+      .expect(201)
+  ).body.data;
+  const legacyPassword = "legacy password without rules";
+  const salt = randomBytes(16);
+  const digest = (await scrypt(legacyPassword, salt, 64)) as Buffer;
+  await prisma.user.update({
+    where: { id: registration.user.id },
+    data: {
+      passwordHash: `scrypt$${salt.toString("base64url")}$${digest.toString("base64url")}`,
+    },
+  });
+
+  await request(app)
+    .post("/auth/login")
+    .send({ email: "legacy@example.com", password: legacyPassword })
+    .expect(200);
+
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: registration.user.id },
+    select: { passwordHash: true },
+  });
+  assert.match(user.passwordHash, /^scrypt\$v2\$32768\$8\$3\$/);
+});
+
 test("registration rejects an email that is already registered", async () => {
   const input = {
     tenantName: "Acme Store",
     name: "Owner",
     email: "owner@example.com",
-    password: "correct horse battery staple",
+    password: "Correct horse battery staple!",
   };
   await request(app).post("/auth/register").send(input).expect(201);
   const response = await request(app)
@@ -178,7 +248,7 @@ test("removing a tenant membership revokes an existing access token", async () =
         tenantName: "Acme Store",
         name: "Owner",
         email: "owner@example.com",
-        password: "correct horse battery staple",
+        password: "Correct horse battery staple!",
       })
       .expect(201)
   ).body.data;
@@ -205,7 +275,7 @@ test("bearer-authenticated user can access tenant-owned catalog routes", async (
         tenantName: "Acme Store",
         name: "Owner",
         email: "owner@example.com",
-        password: "correct horse battery staple",
+        password: "Correct horse battery staple!",
       })
       .expect(201)
   ).body.data;
@@ -238,7 +308,7 @@ test("bearer authentication preserves tenant isolation", async () => {
           tenantName,
           name: "Owner",
           email,
-          password: "correct horse battery staple",
+          password: "Correct horse battery staple!",
         })
         .expect(201)
     ).body.data;
@@ -287,7 +357,7 @@ test("bearer-authenticated inventory adjustments record the acting user", async 
         tenantName: "Acme Store",
         name: "Owner",
         email: "owner@example.com",
-        password: "correct horse battery staple",
+        password: "Correct horse battery staple!",
       })
       .expect(201)
   ).body.data;

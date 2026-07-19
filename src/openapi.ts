@@ -410,8 +410,10 @@ export const openApiDocument = {
           password: {
             type: "string",
             format: "password",
-            minLength: 12,
+            minLength: 9,
             maxLength: 128,
+            description:
+              "New password: 9–128 Unicode characters, including at least one uppercase letter and one punctuation mark or symbol; control characters are not allowed.",
             writeOnly: true,
           },
         },
@@ -425,8 +427,10 @@ export const openApiDocument = {
           password: {
             type: "string",
             format: "password",
-            minLength: 12,
+            minLength: 1,
             maxLength: 128,
+            description:
+              "Password used for login. Accepts legacy passwords for backward compatibility; 1–128 Unicode characters.",
             writeOnly: true,
           },
         },
@@ -437,12 +441,14 @@ export const openApiDocument = {
         required: ["name", "email", "password", "role"],
         properties: {
           name: { type: "string", minLength: 1, maxLength: 160 },
-          email: { type: "string", format: "email", maxLength: 320 },
+          email: { type: "string", format: "email", maxLength: 254 },
           password: {
             type: "string",
             format: "password",
-            minLength: 12,
-            maxLength: 200,
+            minLength: 9,
+            maxLength: 128,
+            description:
+              "New password: 9–128 Unicode characters, including at least one uppercase letter and one punctuation mark or symbol; control characters are not allowed.",
             writeOnly: true,
           },
           role: { type: "string", enum: ["ADMIN"] },

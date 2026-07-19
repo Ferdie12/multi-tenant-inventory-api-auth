@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const collectionPath = new URL(
   "../output/postman/multi-tenant-inventory.postman_collection.json",
-  import.meta.url
+  import.meta.url,
 );
 
 type PostmanHeader = { key: string; value: string };
@@ -25,10 +25,15 @@ type PostmanItem = {
 type PostmanCollection = { item: PostmanItem[] };
 
 async function readCollection(): Promise<PostmanCollection> {
-  return JSON.parse(await readFile(collectionPath, "utf8")) as PostmanCollection;
+  return JSON.parse(
+    await readFile(collectionPath, "utf8"),
+  ) as PostmanCollection;
 }
 
-function collectRequests(items: PostmanItem[], requests: PostmanItem[] = []): PostmanItem[] {
+function collectRequests(
+  items: PostmanItem[],
+  requests: PostmanItem[] = [],
+): PostmanItem[] {
   for (const item of items) {
     if (item.request) requests.push(item);
     if (item.item) collectRequests(item.item, requests);
@@ -69,37 +74,48 @@ test("every Postman request has a saved example for its tested status", async ()
       .flatMap((event) => event.script.exec)
       .join("\n");
     const expectedStatuses = [...testScript.matchAll(/HTTP (\d+)/g)].map(
-      ([, status]) => Number(status)
+      ([, status]) => Number(status),
     );
     const savedStatuses = (item.response ?? []).map((example) => example.code);
 
     for (const status of expectedStatuses) {
       assert.ok(
         savedStatuses.includes(status),
-        `${item.name} is missing a saved ${status} response example`
+        `${item.name} is missing a saved ${status} response example`,
       );
     }
   }
 
-  const createProduct = findRequest(requests, "Create product with dynamic schema");
+  const createProduct = findRequest(
+    requests,
+    "Create product with dynamic schema",
+  );
   const createVariant = findRequest(requests, "Create valid variant");
   const productTests = testEvent(createProduct).script.exec.join("\n");
   const variantTests = testEvent(createVariant).script.exec.join("\n");
 
-  assert.match(productTests, /pm\.collectionVariables\.set\('productId', body\.data\.id\)/);
+  assert.match(
+    productTests,
+    /pm\.collectionVariables\.set\('productId', body\.data\.id\)/,
+  );
   assert.match(productTests, /pm\.environment\.has\('productId'\)/);
-  assert.match(productTests, /pm\.environment\.set\('productId', body\.data\.id\)/);
+  assert.match(
+    productTests,
+    /pm\.environment\.set\('productId', body\.data\.id\)/,
+  );
   assert.equal(
     requestOf(createVariant).url,
-    "{{baseUrl}}/products/{{productId}}/variants"
+    "{{baseUrl}}/products/{{productId}}/variants",
   );
   assert.deepEqual(
-    responsesOf(createVariant).map((example) => example.code).sort(),
-    [201, 400]
+    responsesOf(createVariant)
+      .map((example) => example.code)
+      .sort(),
+    [201, 400],
   );
   assert.match(
     variantTests,
-    /body\.data\.productId\)\.to\.eql\(pm\.collectionVariables\.get\('productId'\)\)/
+    /body\.data\.productId\)\.to\.eql\(pm\.collectionVariables\.get\('productId'\)\)/,
   );
 });
 
@@ -112,7 +128,7 @@ test("every successful paginated list example includes pagination metadata", asy
     "Adjustment ledger is complete and immutable",
     "List products includes the created variant",
     "Verify failed withdrawal leaves stock unchanged",
-    "Tenant B cannot list tenant A products"
+    "Tenant B cannot list tenant A products",
   ];
 
   for (const name of paginatedLists) {
@@ -130,29 +146,38 @@ test("Postman collection demonstrates registration, login, and bearer authentica
   const registration = findRequest(requests, "Register owner user and tenant");
   const login = findRequest(requests, "Login owner user");
   const currentUser = findRequest(requests, "Get authenticated user");
-  const bearerProducts = findRequest(requests, "Bearer token accesses tenant products");
+  const bearerProducts = findRequest(
+    requests,
+    "Bearer token accesses tenant products",
+  );
 
   assert.equal(
     requests.some((item) => item.request?.url === "{{baseUrl}}/tenants"),
-    false
+    false,
   );
   assert.equal(requestOf(registration).url, "{{baseUrl}}/auth/register");
   assert.equal(requestOf(login).url, "{{baseUrl}}/auth/login");
-  const registrationBody = JSON.parse(requestOf(registration).body?.raw ?? "{}");
+  const registrationBody = JSON.parse(
+    requestOf(registration).body?.raw ?? "{}",
+  );
   const loginBody = JSON.parse(requestOf(login).body?.raw ?? "{}");
   assert.ok(registrationBody.tenantName);
+  assert.equal(registrationBody.password, "Correct horse battery staple!");
+  assert.equal(loginBody.password, "Correct horse battery staple!");
   assert.equal("tenantId" in loginBody, false);
   assert.deepEqual(Object.keys(loginBody).sort(), ["email", "password"]);
   const registrationTests = testEvent(registration).script.exec.join("\n");
   assert.match(registrationTests, /collectionVariables\.set\('accessToken'/);
   assert.ok(
     requestOf(currentUser).header.some(
-      ({ key, value }) => key === "Authorization" && value === "Bearer {{accessToken}}"
-    )
+      ({ key, value }) =>
+        key === "Authorization" && value === "Bearer {{accessToken}}",
+    ),
   );
   assert.ok(
     requestOf(bearerProducts).header.some(
-      ({ key, value }) => key === "Authorization" && value === "Bearer {{accessToken}}"
-    )
+      ({ key, value }) =>
+        key === "Authorization" && value === "Bearer {{accessToken}}",
+    ),
   );
 });

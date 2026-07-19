@@ -40,23 +40,45 @@ async function createCatalog(tenant: TenantContext) {
 
 test("owner manages ADMIN members without exposing password data", async () => {
   const tenant = await registerTenant(app, "Members");
+  await request(app)
+    .post("/members")
+    .set(tenantHeaders(tenant))
+    .send({
+      name: "Weak Member",
+      email: "weak-member@example.com",
+      password: "lowercase-password!",
+      role: "ADMIN",
+    })
+    .expect(400);
+
   const created = await request(app)
     .post("/members")
     .set(tenantHeaders(tenant))
     .send({
       name: "Sari",
-      email: "sari@example.com",
-      password: "temporary-password-123",
+      email: "SARI@EXAMPLE.COM",
+      password: "Temporary-password-123",
       role: "ADMIN",
     })
     .expect(201);
   assert.equal(created.body.data.role, "ADMIN");
   assert.equal("passwordHash" in created.body.data.user, false);
 
+  await request(app)
+    .post("/members")
+    .set(tenantHeaders(tenant))
+    .send({
+      name: "Duplicate Sari",
+      email: "sari@example.com",
+      password: "Temporary-password-123",
+      role: "ADMIN",
+    })
+    .expect(409);
+
   const adminLogin = (
     await request(app)
       .post("/auth/login")
-      .send({ email: "sari@example.com", password: "temporary-password-123" })
+      .send({ email: "sari@example.com", password: "Temporary-password-123" })
       .expect(200)
   ).body.data;
   await request(app)
@@ -65,7 +87,7 @@ test("owner manages ADMIN members without exposing password data", async () => {
     .send({
       name: "No",
       email: "no@example.com",
-      password: "temporary-password-123",
+      password: "Temporary-password-123",
       role: "ADMIN",
     })
     .expect(403);

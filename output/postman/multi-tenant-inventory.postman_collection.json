@@ -119,7 +119,7 @@
             "url": "{{baseUrl}}/auth/register",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tenantName\": \"Postman Auth Tenant {{runId}}\",\n  \"name\": \"Postman Owner\",\n  \"email\": \"owner-{{runId}}@example.com\",\n  \"password\": \"correct horse battery staple\"\n}",
+              "raw": "{\n  \"tenantName\": \"Postman Auth Tenant {{runId}}\",\n  \"name\": \"Postman Owner\",\n  \"email\": \"owner-{{runId}}@example.com\",\n  \"password\": \"Correct horse battery staple!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -141,7 +141,7 @@
                 "url": "{{baseUrl}}/auth/register",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"tenantName\": \"Postman Auth Tenant {{runId}}\",\n  \"name\": \"Postman Owner\",\n  \"email\": \"owner-{{runId}}@example.com\",\n  \"password\": \"correct horse battery staple\"\n}",
+                  "raw": "{\n  \"tenantName\": \"Postman Auth Tenant {{runId}}\",\n  \"name\": \"Postman Owner\",\n  \"email\": \"owner-{{runId}}@example.com\",\n  \"password\": \"Correct horse battery staple!\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -217,7 +217,7 @@
             "url": "{{baseUrl}}/auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"owner-{{runId}}@example.com\",\n  \"password\": \"correct horse battery staple\"\n}",
+              "raw": "{\n  \"email\": \"owner-{{runId}}@example.com\",\n  \"password\": \"Correct horse battery staple!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -239,7 +239,7 @@
                 "url": "{{baseUrl}}/auth/login",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"email\": \"owner-{{runId}}@example.com\",\n  \"password\": \"correct horse battery staple\"\n}",
+                  "raw": "{\n  \"email\": \"owner-{{runId}}@example.com\",\n  \"password\": \"Correct horse battery staple!\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2103,7 +2103,7 @@
             "url": "{{baseUrl}}/auth/register",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tenantName\": \"Postman Tenant B {{runId}}\",\n  \"name\": \"Postman Tenant B Owner\",\n  \"email\": \"tenant-b-owner-{{runId}}@example.com\",\n  \"password\": \"correct horse battery staple\"\n}",
+              "raw": "{\n  \"tenantName\": \"Postman Tenant B {{runId}}\",\n  \"name\": \"Postman Tenant B Owner\",\n  \"email\": \"tenant-b-owner-{{runId}}@example.com\",\n  \"password\": \"Correct horse battery staple!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2125,7 +2125,7 @@
                 "url": "{{baseUrl}}/auth/register",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"tenantName\": \"Postman Tenant B {{runId}}\",\n  \"name\": \"Postman Tenant B Owner\",\n  \"email\": \"tenant-b-owner-{{runId}}@example.com\",\n  \"password\": \"correct horse battery staple\"\n}",
+                  "raw": "{\n  \"tenantName\": \"Postman Tenant B {{runId}}\",\n  \"name\": \"Postman Tenant B Owner\",\n  \"email\": \"tenant-b-owner-{{runId}}@example.com\",\n  \"password\": \"Correct horse battery staple!\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"

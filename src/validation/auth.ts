@@ -1,19 +1,23 @@
 import Joi from "joi";
 
-export type RegisterInput = { tenantName: string; name: string; email: string; password: string };
-export type LoginInput = { email: string; password: string };
+import { emailInput, loginPasswordInput, newPasswordInput } from "./identity";
 
-const email = Joi.string().trim().lowercase().email().max(254).required();
-const password = Joi.string().min(12).max(128).required();
+export type RegisterInput = {
+  tenantName: string;
+  name: string;
+  email: string;
+  password: string;
+};
+export type LoginInput = { email: string; password: string };
 
 export const registerInput = Joi.object({
   tenantName: Joi.string().trim().min(1).max(120).required(),
   name: Joi.string().trim().min(1).max(120).required(),
-  email,
-  password
+  email: emailInput,
+  password: newPasswordInput,
 });
 
 export const loginInput = Joi.object({
-  email,
-  password
+  email: emailInput,
+  password: loginPasswordInput,
 });

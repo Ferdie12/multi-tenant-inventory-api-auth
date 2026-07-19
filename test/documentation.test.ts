@@ -37,9 +37,11 @@ type OpenApiParameter = {
 
 type OpenApiSchema = {
   $ref?: string;
+  description?: string;
   format?: string;
   maxLength?: number;
   minLength?: number;
+  properties?: Record<string, OpenApiSchema>;
   type?: string | string[];
 };
 
@@ -272,4 +274,25 @@ test("OpenAPI documents every accepted request input and access requirement", as
       assert.deepEqual(documentedOperation.security, [{ bearerAuth: [] }]);
     }
   }
+});
+
+test("OpenAPI documents password creation policy and legacy login compatibility", async () => {
+  const response = await request(app).get("/openapi.json").expect(200);
+  const document = response.body as OpenApiDocument;
+  const registerPassword =
+    document.components.schemas.RegisterRequest.properties?.password;
+  const loginPassword =
+    document.components.schemas.LoginRequest.properties?.password;
+  const memberPassword =
+    document.components.schemas.CreateMemberRequest.properties?.password;
+
+  assert.equal(registerPassword?.minLength, 9);
+  assert.equal(registerPassword?.maxLength, 128);
+  assert.match(registerPassword?.description ?? "", /uppercase/i);
+  assert.match(registerPassword?.description ?? "", /symbol|punctuation/i);
+  assert.equal(loginPassword?.minLength, 1);
+  assert.equal(loginPassword?.maxLength, 128);
+  assert.match(loginPassword?.description ?? "", /legacy|backward/i);
+  assert.equal(memberPassword?.minLength, 9);
+  assert.equal(memberPassword?.maxLength, 128);
 });

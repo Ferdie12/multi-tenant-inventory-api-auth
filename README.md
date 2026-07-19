@@ -94,14 +94,18 @@ npm audit --omit=dev
 ## User authentication and tenant context
 
 Registering creates a user, tenant, and `OWNER` membership atomically. Passwords are
-stored using salted scrypt hashes. The returned access token identifies a user membership;
+stored using versioned salted scrypt hashes. New registration and member passwords must be
+9–128 Unicode characters, include an uppercase letter and a punctuation mark or symbol,
+and contain no control characters. Login accepts 1–128 characters so existing legacy
+passwords remain usable; successful legacy logins are upgraded to the current hash format.
+The returned access token identifies a user membership;
 middleware verifies both its HMAC signature and the current membership record before
 deriving `userId`, `tenantId`, and role.
 
 ```bash
 curl -X POST http://localhost:3000/auth/register \
   -H 'content-type: application/json' \
-  -d '{"tenantName":"Acme","name":"Owner","email":"owner@example.com","password":"correct horse battery staple"}'
+  -d '{"tenantName":"Acme","name":"Owner","email":"owner@example.com","password":"Correct horse battery staple!"}'
 ```
 
 Use the returned token on catalog and inventory requests:
@@ -116,7 +120,8 @@ user, tenant, and membership role. Removing the membership immediately prevents 
 from authorizing further requests. Inventory adjustments and transfers made through bearer
 authentication record `performedByUserId`.
 
-Login accepts only `email` and `password`. Registration atomically creates the user's tenant
+Login accepts only `email` and `password`; the login password rule remains backward-compatible
+with existing accounts. Registration atomically creates the user's tenant
 and `OWNER` membership, and a database unique constraint prevents that user from joining or
 creating a second tenant. `OWNER` controls membership; both `OWNER` and `ADMIN` can
 manage catalog and inventory resources. New members can only be created as `ADMIN`.

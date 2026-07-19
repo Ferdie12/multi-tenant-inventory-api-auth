@@ -1,8 +1,15 @@
 import Joi from "joi";
 
+import { emailInput, newPasswordInput } from "./identity";
+
 export type MemberParams = { membershipId: string };
 export type MemberQuery = { page: number; limit: number };
-export type CreateMemberInput = { name: string; email: string; password: string; role: "ADMIN" };
+export type CreateMemberInput = {
+  name: string;
+  email: string;
+  password: string;
+  role: "ADMIN";
+};
 export type UpdateMemberInput = { role: "ADMIN" };
 
 export const memberParams = Joi.object({
@@ -16,8 +23,8 @@ export const memberQuery = Joi.object({
 
 export const createMemberInput = Joi.object({
   name: Joi.string().trim().min(1).max(160).required(),
-  email: Joi.string().trim().email().max(320).required(),
-  password: Joi.string().min(12).max(200).required(),
+  email: emailInput,
+  password: newPasswordInput,
   role: Joi.string().valid("ADMIN").required(),
 });
 

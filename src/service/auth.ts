@@ -2,7 +2,11 @@ import { prisma } from "../application/database";
 import { HttpError } from "../error/response-error";
 import { createApiKey } from "../security/api-key";
 import { createAccessToken } from "../security/access-token";
-import { hashPassword, verifyPassword } from "../security/password";
+import {
+  hashPassword,
+  verifyPassword,
+  verifyUnknownPassword,
+} from "../security/password";
 import type { TenantRole } from "@prisma/client";
 import type { LoginInput, RegisterInput } from "../validation/auth";
 
@@ -24,10 +28,10 @@ function authResponse(user: AuthUser, membership: AuthMembership) {
       userId: user.id,
       membershipId: membership.id,
       tenantId: membership.tenantId,
-      role: membership.role
+      role: membership.role,
     }),
     tokenType: "Bearer",
-    expiresIn: Number(process.env.AUTH_TOKEN_TTL_SECONDS ?? 3600)
+    expiresIn: Number(process.env.AUTH_TOKEN_TTL_SECONDS ?? 3600),
   };
 }
 
@@ -37,22 +41,27 @@ export async function register(input: RegisterInput) {
   try {
     const result = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
-        data: { name: input.name, email: input.email, passwordHash }
+        data: { name: input.name, email: input.email, passwordHash },
       });
       const tenant = await tx.tenant.create({
-        data: { name: input.tenantName, apiKeyHash: apiKey.hash }
+        data: { name: input.tenantName, apiKeyHash: apiKey.hash },
       });
       const membership = await tx.tenantMembership.create({
         data: { userId: user.id, tenantId: tenant.id, role: "OWNER" },
         include: {
-          tenant: { select: { id: true, name: true, createdAt: true } }
-        }
+          tenant: { select: { id: true, name: true, createdAt: true } },
+        },
       });
       return { user, membership };
     });
     return authResponse(result.user, result.membership);
   } catch (error: unknown) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2002"
+    ) {
       throw new HttpError(409, "Email is already registered");
     }
     throw error;
@@ -61,26 +70,36 @@ export async function register(input: RegisterInput) {
 
 export async function login(input: LoginInput) {
   const user = await prisma.user.findUnique({
-    where: { email: input.email }
+    where: { email: input.email },
   });
   if (!user) {
-    await hashPassword(input.password);
+    await verifyUnknownPassword(input.password);
     throw new HttpError(401, "Invalid email or password");
   }
 
-  const passwordMatches = await verifyPassword(input.password, user.passwordHash);
-  if (!passwordMatches) {
+  const passwordVerification = await verifyPassword(
+    input.password,
+    user.passwordHash,
+  );
+  if (!passwordVerification.matches) {
     throw new HttpError(401, "Invalid email or password");
   }
 
   const membership = await prisma.tenantMembership.findFirst({
     where: { userId: user.id },
     include: {
-      tenant: { select: { id: true, name: true, createdAt: true } }
-    }
+      tenant: { select: { id: true, name: true, createdAt: true } },
+    },
   });
   if (!membership) {
     throw new HttpError(401, "Invalid email or password");
+  }
+
+  if (passwordVerification.needsRehash) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: await hashPassword(input.password) },
+    });
   }
 
   return authResponse(user, membership);

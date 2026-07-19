@@ -82,31 +82,33 @@ interface PostmanCollection {
 
 const outputPath = new URL(
   "../output/postman/multi-tenant-inventory.postman_collection.json",
-  import.meta.url
+  import.meta.url,
 );
 
 const jsonHeader = { key: "Content-Type", value: "application/json" };
 const tenantHeader = {
   key: "Authorization",
   value: "Bearer {{accessToken}}",
-  type: "text"
+  type: "text",
 };
 const tenantBHeader = {
   key: "Authorization",
   value: "Bearer {{tenantBAccessToken}}",
-  type: "text"
+  type: "text",
 };
 const bearerHeader = {
   key: "Authorization",
   value: "Bearer {{accessToken}}",
-  type: "text"
+  type: "text",
 };
 
 function testEvent(lines: string[]): PostmanScriptEvent[] {
-  return [{
-    listen: "test",
-    script: { type: "text/javascript", exec: lines }
-  }];
+  return [
+    {
+      listen: "test",
+      script: { type: "text/javascript", exec: lines },
+    },
+  ];
 }
 
 function syncVariableScript(name: string, expression: string): string[] {
@@ -114,7 +116,7 @@ function syncVariableScript(name: string, expression: string): string[] {
     `pm.collectionVariables.set('${name}', ${expression});`,
     `if (pm.environment && pm.environment.has('${name}')) {`,
     `  pm.environment.set('${name}', ${expression});`,
-    "}"
+    "}",
   ];
 }
 
@@ -126,33 +128,33 @@ function request({
   body,
   tests = [],
   prerequest = [],
-  examples = []
+  examples = [],
 }: PostmanRequestOptions): PostmanItem {
   const savedResponses = examples.length
     ? examples
     : [defaultExample({ name, method, path, headers, body, tests })];
   const postmanRequest: PostmanRequest = {
-      method,
-      header: headers,
-      url: `{{baseUrl}}${path}`
+    method,
+    header: headers,
+    url: `{{baseUrl}}${path}`,
   };
   const item: PostmanItem = {
     name,
     request: postmanRequest,
-    response: savedResponses
+    response: savedResponses,
   };
   if (body !== undefined) {
     postmanRequest.body = {
       mode: "raw",
       raw: JSON.stringify(body, null, 2),
-      options: { raw: { language: "json" } }
+      options: { raw: { language: "json" } },
     };
   }
   const events: PostmanScriptEvent[] = [];
   if (prerequest.length) {
     events.push({
       listen: "prerequest",
-      script: { type: "text/javascript", exec: prerequest }
+      script: { type: "text/javascript", exec: prerequest },
     });
   }
   events.push(...testEvent(tests));
@@ -168,18 +170,18 @@ function savedExample({
   path,
   headers = [],
   requestBody,
-  responseBody
+  responseBody,
 }: SavedExampleOptions): PostmanResponse {
   const originalRequest: PostmanRequest = {
     method,
     header: headers,
-    url: `{{baseUrl}}${path}`
+    url: `{{baseUrl}}${path}`,
   };
   if (requestBody !== undefined) {
     originalRequest.body = {
       mode: "raw",
       raw: JSON.stringify(requestBody, null, 2),
-      options: { raw: { language: "json" } }
+      options: { raw: { language: "json" } },
     };
   }
   return {
@@ -190,7 +192,7 @@ function savedExample({
     _postman_previewlanguage: "json",
     header: [{ key: "Content-Type", value: "application/json" }],
     cookie: [],
-    body: JSON.stringify(responseBody, null, 2)
+    body: JSON.stringify(responseBody, null, 2),
   };
 }
 
@@ -209,136 +211,138 @@ const exampleMessages: Record<string, string> = {
   "List stock levels in both warehouses": "Stock levels retrieved successfully",
   "Adjustment ledger is complete and immutable":
     "Inventory adjustments retrieved successfully",
-  "List products includes the created variant": "Products retrieved successfully",
-  "Verify failed withdrawal leaves stock unchanged": "Stock levels retrieved successfully",
+  "List products includes the created variant":
+    "Products retrieved successfully",
+  "Verify failed withdrawal leaves stock unchanged":
+    "Stock levels retrieved successfully",
   "Register tenant B owner": "User and tenant registered successfully",
-  "Tenant B cannot list tenant A products": "Products retrieved successfully"
+  "Tenant B cannot list tenant A products": "Products retrieved successfully",
 };
 
 const exampleData: Record<string, JsonValue> = {
   "Health check returns API readiness": {
-    service: "multi-tenant-inventory"
+    service: "multi-tenant-inventory",
   },
   "Register owner user and tenant": {
     user: {
       id: "99999999-9999-4999-8999-999999999999",
       name: "Postman Owner",
-      email: "owner-demo@example.com"
+      email: "owner-demo@example.com",
     },
     tenant: {
       id: "88888888-8888-4888-8888-888888888888",
-      name: "Postman Auth Tenant"
+      name: "Postman Auth Tenant",
     },
     membership: {
       id: "77777777-7777-4777-8777-777777777777",
-      role: "OWNER"
+      role: "OWNER",
     },
     accessToken: "signed-access-token",
     tokenType: "Bearer",
-    expiresIn: 3600
+    expiresIn: 3600,
   },
   "Login owner user": {
     user: {
       id: "99999999-9999-4999-8999-999999999999",
       name: "Postman Owner",
-      email: "owner-demo@example.com"
+      email: "owner-demo@example.com",
     },
     tenant: {
       id: "88888888-8888-4888-8888-888888888888",
-      name: "Postman Auth Tenant"
+      name: "Postman Auth Tenant",
     },
     membership: {
       id: "77777777-7777-4777-8777-777777777777",
-      role: "OWNER"
+      role: "OWNER",
     },
     accessToken: "signed-access-token",
     tokenType: "Bearer",
-    expiresIn: 3600
+    expiresIn: 3600,
   },
   "Get authenticated user": {
     user: {
       id: "99999999-9999-4999-8999-999999999999",
       name: "Postman Owner",
-      email: "owner-demo@example.com"
+      email: "owner-demo@example.com",
     },
     tenant: {
       id: "88888888-8888-4888-8888-888888888888",
-      name: "Postman Auth Tenant"
+      name: "Postman Auth Tenant",
     },
     membership: {
       id: "77777777-7777-4777-8777-777777777777",
-      role: "OWNER"
-    }
+      role: "OWNER",
+    },
   },
   "Bearer token accesses tenant products": [],
   "Create valid variant": {
     id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     productId: "11111111-1111-4111-8111-111111111111",
     sku: "PHONE-BLACK-256-DEMO",
-    attributes: { color: "black", storage: 256, refurbished: false }
+    attributes: { color: "black", storage: 256, refurbished: false },
   },
   "Create Jakarta warehouse": {
     id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     name: "Jakarta Warehouse",
-    code: "JKT-DEMO"
+    code: "JKT-DEMO",
   },
   "Create Bandung warehouse": {
     id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
     name: "Bandung Warehouse",
-    code: "BDG-DEMO"
+    code: "BDG-DEMO",
   },
   "Add 10 opening stock": {
     delta: 10,
     balanceAfter: 10,
-    stockLevel: { quantity: 10 }
+    stockLevel: { quantity: 10 },
   },
   "Remove 3 stock": {
     delta: -3,
     balanceAfter: 7,
-    stockLevel: { quantity: 7 }
+    stockLevel: { quantity: 7 },
   },
   "Transfer 2 stock to Bandung": {
     sourceStock: { quantity: 5 },
-    targetStock: { quantity: 2 }
+    targetStock: { quantity: 2 },
   },
   "List stock levels in both warehouses": [
     { warehouseId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", quantity: 5 },
-    { warehouseId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", quantity: 2 }
+    { warehouseId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", quantity: 2 },
   ],
   "Adjustment ledger is complete and immutable": [
     { delta: 10, balanceAfter: 10 },
     { delta: -3, balanceAfter: 7 },
     { delta: -2, balanceAfter: 5 },
-    { delta: 2, balanceAfter: 2 }
+    { delta: 2, balanceAfter: 2 },
   ],
   "List products includes the created variant": [
     {
       id: "11111111-1111-4111-8111-111111111111",
-      variants: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }]
-    }
+      variants: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }],
+    },
   ],
   "Verify failed withdrawal leaves stock unchanged": [
-    { warehouseId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", quantity: 5 }
+    { warehouseId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", quantity: 5 },
   ],
   "Register tenant B owner": {
     user: {
       id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
       name: "Postman Tenant B Owner",
-      email: "tenant-b-owner@example.com"
+      email: "tenant-b-owner@example.com",
     },
     tenant: {
       id: "ffffffff-ffff-4fff-8fff-ffffffffffff",
-      name: "Postman Tenant B"
+      name: "Postman Tenant B",
     },
     membership: {
       id: "66666666-6666-4666-8666-666666666666",
-      role: "OWNER"
+      role: "OWNER",
     },
     accessToken: "tenant-b-signed-access-token",
     tokenType: "Bearer",
-    expiresIn: 3600
+    expiresIn: 3600,
   },
-  "Tenant B cannot list tenant A products": []
+  "Tenant B cannot list tenant A products": [],
 };
 
 const examplePagination: Record<string, JsonObject> = {
@@ -348,7 +352,7 @@ const examplePagination: Record<string, JsonObject> = {
     totalItems: 0,
     totalPages: 0,
     hasNextPage: false,
-    hasPreviousPage: false
+    hasPreviousPage: false,
   },
   "List stock levels in both warehouses": {
     page: 1,
@@ -356,7 +360,7 @@ const examplePagination: Record<string, JsonObject> = {
     totalItems: 2,
     totalPages: 1,
     hasNextPage: false,
-    hasPreviousPage: false
+    hasPreviousPage: false,
   },
   "Adjustment ledger is complete and immutable": {
     page: 1,
@@ -364,7 +368,7 @@ const examplePagination: Record<string, JsonObject> = {
     totalItems: 4,
     totalPages: 1,
     hasNextPage: false,
-    hasPreviousPage: false
+    hasPreviousPage: false,
   },
   "List products includes the created variant": {
     page: 1,
@@ -372,7 +376,7 @@ const examplePagination: Record<string, JsonObject> = {
     totalItems: 1,
     totalPages: 1,
     hasNextPage: false,
-    hasPreviousPage: false
+    hasPreviousPage: false,
   },
   "Verify failed withdrawal leaves stock unchanged": {
     page: 1,
@@ -380,7 +384,7 @@ const examplePagination: Record<string, JsonObject> = {
     totalItems: 1,
     totalPages: 1,
     hasNextPage: false,
-    hasPreviousPage: false
+    hasPreviousPage: false,
   },
   "Tenant B cannot list tenant A products": {
     page: 1,
@@ -388,13 +392,15 @@ const examplePagination: Record<string, JsonObject> = {
     totalItems: 0,
     totalPages: 0,
     hasNextPage: false,
-    hasPreviousPage: false
-  }
+    hasPreviousPage: false,
+  },
 };
 
 const errorMessages: Record<string, string> = {
-  "Protected route rejects a missing bearer token": "Bearer access token is required",
-  "Protected route rejects an invalid bearer token": "Invalid or expired access token",
+  "Protected route rejects a missing bearer token":
+    "Bearer access token is required",
+  "Protected route rejects an invalid bearer token":
+    "Invalid or expired access token",
   "Malformed product ID returns 400": "Request validation failed",
   "Variant attributes must match dynamic schema":
     "Variant attributes do not match product schema",
@@ -407,32 +413,42 @@ const errorMessages: Record<string, string> = {
   "Inventory query requires variantId": "Request validation failed",
   "Unknown route returns JSON 404": "Route not found",
   "Tenant B cannot adjust tenant A resources": "Variant not found",
-  "Tenant B cannot read tenant A inventory": "Variant not found"
+  "Tenant B cannot read tenant A inventory": "Variant not found",
 };
 
 const errorDetails: Record<string, string[]> = {
-  "Malformed product ID returns 400": ["\"productId\" must be a valid GUID"],
+  "Malformed product ID returns 400": ['"productId" must be a valid GUID'],
   "Variant attributes must match dynamic schema": [
-    "\"color\" must be one of [black, white]",
-    "\"storage\" must be greater than or equal to 128",
-    "\"extra\" is not allowed"
+    '"color" must be one of [black, white]',
+    '"storage" must be greater than or equal to 128',
+    '"extra" is not allowed',
   ],
-  "Zero adjustment is rejected": ["\"delta\" contains an invalid value"],
-  "Inventory query requires variantId": ["\"variantId\" is required"]
+  "Zero adjustment is rejected": ['"delta" contains an invalid value'],
+  "Inventory query requires variantId": ['"variantId" is required'],
 };
 
 function statusText(code: number): string {
-  return {
-    200: "OK",
-    201: "Created",
-    400: "Bad Request",
-    401: "Unauthorized",
-    404: "Not Found",
-    409: "Conflict"
-  }[code] ?? "Response";
+  return (
+    {
+      200: "OK",
+      201: "Created",
+      400: "Bad Request",
+      401: "Unauthorized",
+      404: "Not Found",
+      409: "Conflict",
+    }[code] ?? "Response"
+  );
 }
 
-function defaultExample({ name, method, path, headers, body, tests }: Required<Pick<PostmanRequestOptions, "name" | "path">> & Omit<PostmanRequestOptions, "name" | "path">): PostmanResponse {
+function defaultExample({
+  name,
+  method,
+  path,
+  headers,
+  body,
+  tests,
+}: Required<Pick<PostmanRequestOptions, "name" | "path">> &
+  Omit<PostmanRequestOptions, "name" | "path">): PostmanResponse {
   const statusLine = (tests ?? []).find((line) => line.includes("HTTP "));
   if (!statusLine) throw new Error(`Missing HTTP status test for ${name}`);
   const codeMatch = statusLine.match(/HTTP (\d+)/);
@@ -443,13 +459,15 @@ function defaultExample({ name, method, path, headers, body, tests }: Required<P
     ? {
         status: "error",
         message: errorMessages[name] ?? `${name} failed`,
-        ...(errorDetails[name] ? { errors: errorDetails[name] } : {})
+        ...(errorDetails[name] ? { errors: errorDetails[name] } : {}),
       }
     : {
         status: "ok",
         message: exampleMessages[name] ?? `${name} succeeded`,
         data: exampleData[name] ?? {},
-        ...(examplePagination[name] ? { pagination: examplePagination[name] } : {})
+        ...(examplePagination[name]
+          ? { pagination: examplePagination[name] }
+          : {}),
       };
 
   return savedExample({
@@ -460,19 +478,19 @@ function defaultExample({ name, method, path, headers, body, tests }: Required<P
     path,
     headers,
     requestBody: body,
-    responseBody
+    responseBody,
   });
 }
 
 const successEnvelope = [
   "const body = pm.response.json();",
   "pm.expect(body.status).to.eql('ok');",
-  "pm.expect(body).to.have.property('data');"
+  "pm.expect(body).to.have.property('data');",
 ];
 const errorEnvelope = [
   "const body = pm.response.json();",
   "pm.expect(body.status).to.eql('error');",
-  "pm.expect(body).not.to.have.property('data');"
+  "pm.expect(body).not.to.have.property('data');",
 ];
 const expectStatus = (status: number): string =>
   `pm.test('HTTP ${status}', () => pm.response.to.have.status(${status}));`;
@@ -485,9 +503,10 @@ const collection: PostmanCollection = {
       "Automated Postman test cases for the multi-tenant inventory API.",
       "Start the API, then run the whole collection in order with Collection Runner.",
       "The setup requests save bearer tokens and resource IDs automatically.",
-      "A unique runId prevents SKU/code conflicts when the collection is run again."
+      "A unique runId prevents SKU/code conflicts when the collection is run again.",
     ].join("\n\n"),
-    schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    schema:
+      "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
   },
   variable: [
     { key: "baseUrl", value: "http://localhost:3000", type: "string" },
@@ -499,7 +518,7 @@ const collection: PostmanCollection = {
     { key: "productId", value: "", type: "string" },
     { key: "variantId", value: "", type: "string" },
     { key: "warehouseId", value: "", type: "string" },
-    { key: "warehouseId2", value: "", type: "string" }
+    { key: "warehouseId2", value: "", type: "string" },
   ],
   item: [
     {
@@ -512,8 +531,8 @@ const collection: PostmanCollection = {
             expectStatus(200),
             ...successEnvelope,
             "pm.expect(body.message).to.eql('API is ready');",
-            "pm.expect(body.data.service).to.eql('multi-tenant-inventory');"
-          ]
+            "pm.expect(body.data.service).to.eql('multi-tenant-inventory');",
+          ],
         }),
         request({
           name: "Register owner user and tenant",
@@ -524,11 +543,11 @@ const collection: PostmanCollection = {
             tenantName: "Postman Auth Tenant {{runId}}",
             name: "Postman Owner",
             email: "owner-{{runId}}@example.com",
-            password: "correct horse battery staple"
+            password: "Correct horse battery staple!",
           },
           prerequest: [
             "const runId = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;",
-            ...syncVariableScript("runId", "runId")
+            ...syncVariableScript("runId", "runId"),
           ],
           tests: [
             expectStatus(201),
@@ -537,8 +556,8 @@ const collection: PostmanCollection = {
             ...syncVariableScript("authTenantId", "body.data.tenant.id"),
             ...syncVariableScript("authUserId", "body.data.user.id"),
             "pm.expect(body.data.membership.role).to.eql('OWNER');",
-            "pm.expect(body.data.user).not.to.have.property('passwordHash');"
-          ]
+            "pm.expect(body.data.user).not.to.have.property('passwordHash');",
+          ],
         }),
         request({
           name: "Login owner user",
@@ -547,14 +566,14 @@ const collection: PostmanCollection = {
           headers: [jsonHeader],
           body: {
             email: "owner-{{runId}}@example.com",
-            password: "correct horse battery staple"
+            password: "Correct horse battery staple!",
           },
           tests: [
             expectStatus(200),
             ...successEnvelope,
             ...syncVariableScript("accessToken", "body.data.accessToken"),
-            "pm.expect(body.data.user.id).to.eql(pm.collectionVariables.get('authUserId'));"
-          ]
+            "pm.expect(body.data.user.id).to.eql(pm.collectionVariables.get('authUserId'));",
+          ],
         }),
         request({
           name: "Get authenticated user",
@@ -564,8 +583,8 @@ const collection: PostmanCollection = {
             expectStatus(200),
             ...successEnvelope,
             "pm.expect(body.data.user.id).to.eql(pm.collectionVariables.get('authUserId'));",
-            "pm.expect(body.data.tenant.id).to.eql(pm.collectionVariables.get('authTenantId'));"
-          ]
+            "pm.expect(body.data.tenant.id).to.eql(pm.collectionVariables.get('authTenantId'));",
+          ],
         }),
         request({
           name: "Bearer token accesses tenant products",
@@ -575,8 +594,8 @@ const collection: PostmanCollection = {
             expectStatus(200),
             ...successEnvelope,
             "pm.expect(body.data).to.be.an('array').that.is.empty;",
-            "pm.expect(body.pagination.totalItems).to.eql(0);"
-          ]
+            "pm.expect(body.pagination.totalItems).to.eql(0);",
+          ],
         }),
         request({
           name: "Protected route rejects a missing bearer token",
@@ -584,8 +603,8 @@ const collection: PostmanCollection = {
           tests: [
             expectStatus(401),
             ...errorEnvelope,
-            "pm.expect(body.message).to.eql('Bearer access token is required');"
-          ]
+            "pm.expect(body.message).to.eql('Bearer access token is required');",
+          ],
         }),
         request({
           name: "Protected route rejects an invalid bearer token",
@@ -594,10 +613,10 @@ const collection: PostmanCollection = {
           tests: [
             expectStatus(401),
             ...errorEnvelope,
-            "pm.expect(body.message).to.eql('Invalid or expired access token');"
-          ]
-        })
-      ]
+            "pm.expect(body.message).to.eql('Invalid or expired access token');",
+          ],
+        }),
+      ],
     },
     {
       name: "01 - Setup catalog and warehouses",
@@ -611,10 +630,14 @@ const collection: PostmanCollection = {
             name: "Phone",
             sku: "PHONE-{{runId}}",
             variantSchema: {
-              color: { type: "string", required: true, values: ["black", "white"] },
+              color: {
+                type: "string",
+                required: true,
+                values: ["black", "white"],
+              },
               storage: { type: "number", required: true, min: 128, max: 512 },
-              refurbished: { type: "boolean" }
-            }
+              refurbished: { type: "boolean" },
+            },
           },
           examples: [
             savedExample({
@@ -628,8 +651,8 @@ const collection: PostmanCollection = {
                 name: "Phone",
                 sku: "PHONE-DEMO",
                 variantSchema: {
-                  color: { type: "string", required: true }
-                }
+                  color: { type: "string", required: true },
+                },
               },
               responseBody: {
                 status: "ok",
@@ -639,10 +662,10 @@ const collection: PostmanCollection = {
                   name: "Phone",
                   sku: "PHONE-DEMO",
                   variantSchema: {
-                    color: { type: "string", required: true }
-                  }
-                }
-              }
+                    color: { type: "string", required: true },
+                  },
+                },
+              },
             }),
             savedExample({
               name: "400 - Product validation error",
@@ -655,20 +678,17 @@ const collection: PostmanCollection = {
               responseBody: {
                 status: "error",
                 message: "Request validation failed",
-                errors: [
-                  "\"sku\" is required",
-                  "\"variantSchema\" is required"
-                ]
-              }
-            })
+                errors: ['"sku" is required', '"variantSchema" is required'],
+              },
+            }),
           ],
           tests: [
             expectStatus(201),
             ...successEnvelope,
             "pm.expect(body.data.sku).to.eql(`PHONE-${pm.collectionVariables.get('runId')}`);",
             "pm.expect(body.data.variantSchema.storage.min).to.eql(128);",
-            ...syncVariableScript("productId", "body.data.id")
-          ]
+            ...syncVariableScript("productId", "body.data.id"),
+          ],
         }),
         request({
           name: "Create valid variant",
@@ -677,7 +697,7 @@ const collection: PostmanCollection = {
           headers: [jsonHeader, tenantHeader],
           body: {
             sku: "PHONE-BLACK-256-{{runId}}",
-            attributes: { color: "black", storage: 256, refurbished: false }
+            attributes: { color: "black", storage: 256, refurbished: false },
           },
           examples: [
             savedExample({
@@ -689,7 +709,11 @@ const collection: PostmanCollection = {
               headers: [jsonHeader, tenantHeader],
               requestBody: {
                 sku: "PHONE-BLACK-256-DEMO",
-                attributes: { color: "black", storage: 256, refurbished: false }
+                attributes: {
+                  color: "black",
+                  storage: 256,
+                  refurbished: false,
+                },
               },
               responseBody: {
                 status: "ok",
@@ -698,9 +722,13 @@ const collection: PostmanCollection = {
                   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
                   productId: "11111111-1111-4111-8111-111111111111",
                   sku: "PHONE-BLACK-256-DEMO",
-                  attributes: { color: "black", storage: 256, refurbished: false }
-                }
-              }
+                  attributes: {
+                    color: "black",
+                    storage: 256,
+                    refurbished: false,
+                  },
+                },
+              },
             }),
             savedExample({
               name: "400 - Variant schema mismatch",
@@ -711,26 +739,30 @@ const collection: PostmanCollection = {
               headers: [jsonHeader, tenantHeader],
               requestBody: {
                 sku: "PHONE-BAD-DEMO",
-                attributes: { color: "blue", storage: 64, extra: "not allowed" }
+                attributes: {
+                  color: "blue",
+                  storage: 64,
+                  extra: "not allowed",
+                },
               },
               responseBody: {
                 status: "error",
                 message: "Variant attributes do not match product schema",
                 errors: [
-                  "\"color\" must be one of [black, white]",
-                  "\"storage\" must be greater than or equal to 128",
-                  "\"extra\" is not allowed"
-                ]
-              }
-            })
+                  '"color" must be one of [black, white]',
+                  '"storage" must be greater than or equal to 128',
+                  '"extra" is not allowed',
+                ],
+              },
+            }),
           ],
           tests: [
             expectStatus(201),
             ...successEnvelope,
             "pm.expect(body.data.productId).to.eql(pm.collectionVariables.get('productId'));",
             "pm.expect(body.data.attributes.storage).to.eql(256);",
-            ...syncVariableScript("variantId", "body.data.id")
-          ]
+            ...syncVariableScript("variantId", "body.data.id"),
+          ],
         }),
         request({
           name: "Create Jakarta warehouse",
@@ -742,8 +774,8 @@ const collection: PostmanCollection = {
             expectStatus(201),
             ...successEnvelope,
             "pm.expect(body.data.code).to.eql(`JKT-${pm.collectionVariables.get('runId')}`);",
-            ...syncVariableScript("warehouseId", "body.data.id")
-          ]
+            ...syncVariableScript("warehouseId", "body.data.id"),
+          ],
         }),
         request({
           name: "Create Bandung warehouse",
@@ -754,10 +786,10 @@ const collection: PostmanCollection = {
           tests: [
             expectStatus(201),
             ...successEnvelope,
-            ...syncVariableScript("warehouseId2", "body.data.id")
-          ]
-        })
-      ]
+            ...syncVariableScript("warehouseId2", "body.data.id"),
+          ],
+        }),
+      ],
     },
     {
       name: "02 - Inventory happy path",
@@ -771,15 +803,15 @@ const collection: PostmanCollection = {
             variantId: "{{variantId}}",
             warehouseId: "{{warehouseId}}",
             delta: 10,
-            reason: "opening stock"
+            reason: "opening stock",
           },
           tests: [
             expectStatus(201),
             ...successEnvelope,
             "pm.expect(body.data.delta).to.eql(10);",
             "pm.expect(body.data.balanceAfter).to.eql(10);",
-            "pm.expect(body.data.stockLevel.quantity).to.eql(10);"
-          ]
+            "pm.expect(body.data.stockLevel.quantity).to.eql(10);",
+          ],
         }),
         request({
           name: "Remove 3 stock",
@@ -790,13 +822,13 @@ const collection: PostmanCollection = {
             variantId: "{{variantId}}",
             warehouseId: "{{warehouseId}}",
             delta: -3,
-            reason: "customer order"
+            reason: "customer order",
           },
           tests: [
             expectStatus(201),
             ...successEnvelope,
-            "pm.expect(body.data.balanceAfter).to.eql(7);"
-          ]
+            "pm.expect(body.data.balanceAfter).to.eql(7);",
+          ],
         }),
         request({
           name: "Transfer 2 stock to Bandung",
@@ -808,14 +840,14 @@ const collection: PostmanCollection = {
             sourceWarehouseId: "{{warehouseId}}",
             targetWarehouseId: "{{warehouseId2}}",
             quantity: 2,
-            reason: "rebalancing"
+            reason: "rebalancing",
           },
           tests: [
             expectStatus(201),
             ...successEnvelope,
             "pm.expect(body.data.sourceStock.quantity).to.eql(5);",
-            "pm.expect(body.data.targetStock.quantity).to.eql(2);"
-          ]
+            "pm.expect(body.data.targetStock.quantity).to.eql(2);",
+          ],
         }),
         request({
           name: "List stock levels in both warehouses",
@@ -827,8 +859,8 @@ const collection: PostmanCollection = {
             "pm.expect(body.data).to.have.length(2);",
             "const quantities = Object.fromEntries(body.data.map(x => [x.warehouseId, x.quantity]));",
             "pm.expect(quantities[pm.collectionVariables.get('warehouseId')]).to.eql(5);",
-            "pm.expect(quantities[pm.collectionVariables.get('warehouseId2')]).to.eql(2);"
-          ]
+            "pm.expect(quantities[pm.collectionVariables.get('warehouseId2')]).to.eql(2);",
+          ],
         }),
         request({
           name: "Inventory summary reports total stock",
@@ -850,13 +882,13 @@ const collection: PostmanCollection = {
                   warehouses: [
                     {
                       warehouseId: "44444444-4444-4444-8444-444444444444",
-                      quantity: 5
+                      quantity: 5,
                     },
                     {
                       warehouseId: "55555555-5555-4555-8555-555555555555",
-                      quantity: 2
-                    }
-                  ]
+                      quantity: 2,
+                    },
+                  ],
                 },
                 pagination: {
                   page: 1,
@@ -864,9 +896,9 @@ const collection: PostmanCollection = {
                   totalItems: 2,
                   totalPages: 1,
                   hasNextPage: false,
-                  hasPreviousPage: false
-                }
-              }
+                  hasPreviousPage: false,
+                },
+              },
             }),
             savedExample({
               name: "400 - Invalid variant ID",
@@ -877,9 +909,9 @@ const collection: PostmanCollection = {
               responseBody: {
                 status: "error",
                 message: "Request validation failed",
-                errors: ["\"variantId\" must be a valid GUID"]
-              }
-            })
+                errors: ['"variantId" must be a valid GUID'],
+              },
+            }),
           ],
           tests: [
             expectStatus(200),
@@ -887,8 +919,8 @@ const collection: PostmanCollection = {
             "pm.expect(body.data.totalQuantity).to.eql(7);",
             "pm.expect(body.data.warehouses).to.have.length(2);",
             "pm.expect(body.pagination.totalItems).to.eql(2);",
-            "pm.expect(body.pagination.hasNextPage).to.eql(false);"
-          ]
+            "pm.expect(body.pagination.hasNextPage).to.eql(false);",
+          ],
         }),
         request({
           name: "Adjustment ledger is complete and immutable",
@@ -898,8 +930,8 @@ const collection: PostmanCollection = {
             expectStatus(200),
             ...successEnvelope,
             "pm.expect(body.data).to.have.length(4);",
-            "pm.expect(body.data.map(x => x.delta)).to.have.members([10, -3, -2, 2]);"
-          ]
+            "pm.expect(body.data.map(x => x.delta)).to.have.members([10, -3, -2, 2]);",
+          ],
         }),
         request({
           name: "List products includes the created variant",
@@ -910,10 +942,10 @@ const collection: PostmanCollection = {
             ...successEnvelope,
             "const product = body.data.find(x => x.id === pm.collectionVariables.get('productId'));",
             "pm.expect(product).to.be.an('object');",
-            "pm.expect(product.variants.map(x => x.id)).to.include(pm.collectionVariables.get('variantId'));"
-          ]
-        })
-      ]
+            "pm.expect(product.variants.map(x => x.id)).to.include(pm.collectionVariables.get('variantId'));",
+          ],
+        }),
+      ],
     },
     {
       name: "03 - Validation and business errors",
@@ -927,8 +959,8 @@ const collection: PostmanCollection = {
           tests: [
             expectStatus(400),
             ...errorEnvelope,
-            "pm.expect(body.message).to.eql('Request validation failed');"
-          ]
+            "pm.expect(body.message).to.eql('Request validation failed');",
+          ],
         }),
         request({
           name: "Variant attributes must match dynamic schema",
@@ -937,14 +969,14 @@ const collection: PostmanCollection = {
           headers: [jsonHeader, tenantHeader],
           body: {
             sku: "PHONE-BAD-{{runId}}",
-            attributes: { color: "blue", storage: 64, extra: "not allowed" }
+            attributes: { color: "blue", storage: 64, extra: "not allowed" },
           },
           tests: [
             expectStatus(400),
             ...errorEnvelope,
             "pm.expect(body.message).to.eql('Variant attributes do not match product schema');",
-            "pm.expect(body.errors.length).to.be.at.least(3);"
-          ]
+            "pm.expect(body.errors.length).to.be.at.least(3);",
+          ],
         }),
         request({
           name: "Duplicate product SKU returns 409",
@@ -954,13 +986,13 @@ const collection: PostmanCollection = {
           body: {
             name: "Duplicate Phone",
             sku: "PHONE-{{runId}}",
-            variantSchema: { color: { type: "string", required: true } }
+            variantSchema: { color: { type: "string", required: true } },
           },
           tests: [
             expectStatus(409),
             ...errorEnvelope,
-            "pm.expect(body.message).to.eql('A resource with that SKU or code already exists');"
-          ]
+            "pm.expect(body.message).to.eql('A resource with that SKU or code already exists');",
+          ],
         }),
         request({
           name: "Zero adjustment is rejected",
@@ -970,13 +1002,13 @@ const collection: PostmanCollection = {
           body: {
             variantId: "{{variantId}}",
             warehouseId: "{{warehouseId}}",
-            delta: 0
+            delta: 0,
           },
           tests: [
             expectStatus(400),
             ...errorEnvelope,
-            "pm.expect(body.message).to.eql('Request validation failed');"
-          ]
+            "pm.expect(body.message).to.eql('Request validation failed');",
+          ],
         }),
         request({
           name: "Withdrawal cannot make stock negative",
@@ -987,13 +1019,13 @@ const collection: PostmanCollection = {
             variantId: "{{variantId}}",
             warehouseId: "{{warehouseId}}",
             delta: -6,
-            reason: "must fail because balance is 5"
+            reason: "must fail because balance is 5",
           },
           tests: [
             expectStatus(409),
             ...errorEnvelope,
-            "pm.expect(body.message).to.eql('Insufficient stock');"
-          ]
+            "pm.expect(body.message).to.eql('Insufficient stock');",
+          ],
         }),
         request({
           name: "Verify failed withdrawal leaves stock unchanged",
@@ -1003,8 +1035,8 @@ const collection: PostmanCollection = {
             expectStatus(200),
             ...successEnvelope,
             "pm.expect(body.data).to.have.length(1);",
-            "pm.expect(body.data[0].quantity).to.eql(5);"
-          ]
+            "pm.expect(body.data[0].quantity).to.eql(5);",
+          ],
         }),
         request({
           name: "Transfer source and target must differ",
@@ -1015,13 +1047,13 @@ const collection: PostmanCollection = {
             variantId: "{{variantId}}",
             sourceWarehouseId: "{{warehouseId}}",
             targetWarehouseId: "{{warehouseId}}",
-            quantity: 1
+            quantity: 1,
           },
           tests: [
             expectStatus(400),
             ...errorEnvelope,
-            "pm.expect(body.message).to.eql('Source and target warehouses must differ');"
-          ]
+            "pm.expect(body.message).to.eql('Source and target warehouses must differ');",
+          ],
         }),
         request({
           name: "Inventory query requires variantId",
@@ -1030,8 +1062,8 @@ const collection: PostmanCollection = {
           tests: [
             expectStatus(400),
             ...errorEnvelope,
-            "pm.expect(body.message).to.eql('Request validation failed');"
-          ]
+            "pm.expect(body.message).to.eql('Request validation failed');",
+          ],
         }),
         request({
           name: "Unknown route returns JSON 404",
@@ -1039,10 +1071,10 @@ const collection: PostmanCollection = {
           tests: [
             expectStatus(404),
             ...errorEnvelope,
-            "pm.expect(body.message).to.eql('Route not found');"
-          ]
-        })
-      ]
+            "pm.expect(body.message).to.eql('Route not found');",
+          ],
+        }),
+      ],
     },
     {
       name: "04 - Tenant isolation",
@@ -1056,13 +1088,16 @@ const collection: PostmanCollection = {
             tenantName: "Postman Tenant B {{runId}}",
             name: "Postman Tenant B Owner",
             email: "tenant-b-owner-{{runId}}@example.com",
-            password: "correct horse battery staple"
+            password: "Correct horse battery staple!",
           },
           tests: [
             expectStatus(201),
             ...successEnvelope,
-            ...syncVariableScript("tenantBAccessToken", "body.data.accessToken")
-          ]
+            ...syncVariableScript(
+              "tenantBAccessToken",
+              "body.data.accessToken",
+            ),
+          ],
         }),
         request({
           name: "Tenant B cannot list tenant A products",
@@ -1071,8 +1106,8 @@ const collection: PostmanCollection = {
           tests: [
             expectStatus(200),
             ...successEnvelope,
-            "pm.expect(body.data).to.eql([]);"
-          ]
+            "pm.expect(body.data).to.eql([]);",
+          ],
         }),
         request({
           name: "Tenant B cannot adjust tenant A resources",
@@ -1082,13 +1117,13 @@ const collection: PostmanCollection = {
           body: {
             variantId: "{{variantId}}",
             warehouseId: "{{warehouseId}}",
-            delta: 1
+            delta: 1,
           },
           tests: [
             expectStatus(404),
             ...errorEnvelope,
-            "pm.expect(body.message).to.eql('Variant not found');"
-          ]
+            "pm.expect(body.message).to.eql('Variant not found');",
+          ],
         }),
         request({
           name: "Tenant B cannot read tenant A inventory",
@@ -1097,13 +1132,15 @@ const collection: PostmanCollection = {
           tests: [
             expectStatus(404),
             ...errorEnvelope,
-            "pm.expect(body.message).to.eql('Variant not found');"
-          ]
-        })
-      ]
-    }
-  ]
+            "pm.expect(body.message).to.eql('Variant not found');",
+          ],
+        }),
+      ],
+    },
+  ],
 };
 
-await mkdir(new URL("../output/postman/", import.meta.url), { recursive: true });
+await mkdir(new URL("../output/postman/", import.meta.url), {
+  recursive: true,
+});
 await writeFile(outputPath, `${JSON.stringify(collection, null, 2)}\n`);

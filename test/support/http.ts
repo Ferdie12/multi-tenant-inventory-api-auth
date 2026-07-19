@@ -20,7 +20,7 @@ export async function registerTenant(app: Application, name = "Acme"): Promise<T
         tenantName: name,
         name: `${name} Owner`,
         email: `owner-${registrationSequence}@example.com`,
-        password: "correct horse battery staple",
+        password: "Correct horse battery staple!",
       })
       .expect(201)
   ).body.data;
