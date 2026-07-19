@@ -278,7 +278,7 @@ export const openApiDocument = {
       IdempotencyKey: {
         name: "Idempotency-Key",
         in: "header",
-        required: false,
+        required: true,
         schema: { type: "string", maxLength: 200 },
       },
     },

@@ -327,7 +327,17 @@ export async function transferInventory(tenantId, input, actor) {
             },
           }),
         ]);
-        return { transfer: previous, sourceStock, targetStock };
+        return {
+          transfer: previous,
+          sourceStock: {
+            ...sourceStock,
+            quantity: previous.sourceBalanceAfter,
+          },
+          targetStock: {
+            ...targetStock,
+            quantity: previous.targetBalanceAfter,
+          },
+        };
       }
     }
     const performedByUserId = await requireActingUser(tx, tenantId, actor);
@@ -381,6 +391,8 @@ export async function transferInventory(tenantId, input, actor) {
         sourceWarehouseId: input.sourceWarehouseId,
         targetWarehouseId: input.targetWarehouseId,
         quantity: input.quantity,
+        sourceBalanceAfter: sourceStock.quantity,
+        targetBalanceAfter: targetStock.quantity,
         reason: input.reason ?? null,
         performedByUserId: performedByUserId ?? null,
         idempotencyKey: key ?? null,

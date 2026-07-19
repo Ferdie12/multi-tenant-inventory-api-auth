@@ -1,0 +1,3 @@
+ALTER TABLE "StockTransfer"
+  ADD COLUMN "sourceBalanceAfter" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN "targetBalanceAfter" INTEGER NOT NULL DEFAULT 0;

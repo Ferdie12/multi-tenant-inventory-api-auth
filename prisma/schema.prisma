@@ -175,6 +175,8 @@ model StockTransfer {
   targetWarehouseId String         @db.Uuid
   targetWarehouse   Warehouse      @relation("TargetTransfers", fields: [targetWarehouseId, tenantId], references: [id, tenantId], onDelete: Cascade)
   quantity          Int
+  sourceBalanceAfter Int
+  targetBalanceAfter Int
   reason            String?
   performedByUserId String?        @db.Uuid
   performedByUser   User?          @relation("TransferActor", fields: [performedByUserId], references: [id], onDelete: SetNull)

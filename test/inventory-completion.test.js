@@ -264,6 +264,60 @@ test("concurrent requests with one idempotency key converge to one adjustment", 
   assert.equal(stock.body.data[0].quantity, 2);
 });
 
+test("transfer retries return immutable original balances", async () => {
+  const tenant = await registerTenant(app, "TransferRetry");
+  const { variant } = await createCatalog(tenant);
+  const source = (
+    await request(app)
+      .post("/warehouses")
+      .set(tenantHeaders(tenant))
+      .send({ name: "Source", code: "SRC" })
+      .expect(201)
+  ).body.data;
+  const target = (
+    await request(app)
+      .post("/warehouses")
+      .set(tenantHeaders(tenant))
+      .send({ name: "Target", code: "TGT" })
+      .expect(201)
+  ).body.data;
+  const base = { variantId: variant.id, warehouseId: source.id, delta: 10 };
+  await request(app)
+    .post("/inventory/adjustments")
+    .set(tenantHeaders(tenant))
+    .set("Idempotency-Key", "transfer-base")
+    .send(base)
+    .expect(201);
+  const transferInput = {
+    variantId: variant.id,
+    sourceWarehouseId: source.id,
+    targetWarehouseId: target.id,
+    quantity: 4,
+  };
+  const first = await request(app)
+    .post("/inventory/transfers")
+    .set(tenantHeaders(tenant))
+    .set("Idempotency-Key", "transfer-once")
+    .send(transferInput)
+    .expect(201);
+  await request(app)
+    .post("/inventory/adjustments")
+    .set(tenantHeaders(tenant))
+    .set("Idempotency-Key", "transfer-later")
+    .send({ ...base, delta: 1 })
+    .expect(201);
+  const retry = await request(app)
+    .post("/inventory/transfers")
+    .set(tenantHeaders(tenant))
+    .set("Idempotency-Key", "transfer-once")
+    .send(transferInput)
+    .expect(201);
+  assert.equal(first.body.data.sourceStock.quantity, 6);
+  assert.equal(first.body.data.targetStock.quantity, 4);
+  assert.equal(retry.body.data.sourceStock.quantity, 6);
+  assert.equal(retry.body.data.targetStock.quantity, 4);
+});
+
 test("OpenAPI and Swagger endpoints describe bearer authentication", async () => {
   const spec = await request(app).get("/openapi.json").expect(200);
   assert.equal(spec.body.openapi, "3.1.0");
