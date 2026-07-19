@@ -8,8 +8,16 @@ export type AccessTokenPayload = {
   membershipId: string;
   tenantId: string;
   role: TenantRole;
+  sessionGeneration: number;
   iat: number;
   exp: number;
+};
+
+type VerifiedAccessTokenPayload = Omit<
+  AccessTokenPayload,
+  "sessionGeneration"
+> & {
+  sessionGeneration?: number;
 };
 
 let processTestSecret: Buffer | undefined;
@@ -78,16 +86,29 @@ function signature(value: string): string {
     .digest("base64url");
 }
 
+function hasValidSessionGeneration(
+  payload: Partial<VerifiedAccessTokenPayload>,
+): boolean {
+  if (payload.sessionGeneration === undefined) return true;
+  return (
+    typeof payload.sessionGeneration === "number" &&
+    Number.isInteger(payload.sessionGeneration) &&
+    payload.sessionGeneration >= 1
+  );
+}
+
 export function createAccessToken({
   userId,
   membershipId,
   tenantId,
   role,
+  sessionGeneration,
 }: {
   userId: string;
   membershipId: string;
   tenantId: string;
   role: TenantRole;
+  sessionGeneration: number;
 }): string {
   const now = Math.floor(Date.now() / 1000);
   const lifetime = tokenLifetime();
@@ -97,6 +118,7 @@ export function createAccessToken({
     membershipId,
     tenantId,
     role,
+    sessionGeneration,
     iat: now,
     exp: now + lifetime,
   });
@@ -104,7 +126,9 @@ export function createAccessToken({
   return `${unsignedToken}.${signature(unsignedToken)}`;
 }
 
-export function verifyAccessToken(token: string): AccessTokenPayload | null {
+export function verifyAccessToken(
+  token: string,
+): VerifiedAccessTokenPayload | null {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
 
@@ -124,17 +148,18 @@ export function verifyAccessToken(token: string): AccessTokenPayload | null {
     };
     const payload = JSON.parse(
       Buffer.from(parts[1], "base64url").toString(),
-    ) as Partial<AccessTokenPayload>;
+    ) as Partial<VerifiedAccessTokenPayload>;
     const now = Math.floor(Date.now() / 1000);
     if (header.alg !== "HS256" || header.typ !== "JWT") return null;
     if (!payload.sub || !payload.membershipId || !payload.tenantId) return null;
+    if (!hasValidSessionGeneration(payload)) return null;
     if (
       typeof payload.exp !== "number" ||
       !Number.isInteger(payload.exp) ||
       payload.exp <= now
     )
       return null;
-    return payload as AccessTokenPayload;
+    return payload as VerifiedAccessTokenPayload;
   } catch {
     return null;
   }

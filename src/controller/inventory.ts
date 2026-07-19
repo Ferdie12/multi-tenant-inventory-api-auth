@@ -7,6 +7,7 @@ import {
   transferInventory,
   listWarehouses,
   getWarehouse,
+  getWarehouseInventory,
   updateWarehouse,
   archiveWarehouse,
   getInventoryAdjustment,
@@ -68,6 +69,31 @@ export async function getWarehouseController(req: Request, res: Response) {
   return sendSuccess(res, {
     message: "Warehouse retrieved successfully",
     data: await getWarehouse(req.tenantId, warehouseId),
+  });
+}
+
+export async function getWarehouseInventoryController(
+  req: Request,
+  res: Response,
+) {
+  const { warehouseId } = validate<WarehouseParams>(
+    warehouseParams,
+    req.params,
+  );
+  const pagination = validate<{ page: number; limit: number }>(
+    paginationInput,
+    req.query,
+  );
+  const result = await getWarehouseInventory(
+    req.tenantId,
+    warehouseId,
+    pagination,
+  );
+  const { pagination: responsePagination, ...data } = result;
+  return sendSuccess(res, {
+    message: "Warehouse inventory retrieved successfully",
+    data,
+    pagination: responsePagination,
   });
 }
 

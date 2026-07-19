@@ -99,7 +99,7 @@ test("OpenAPI groups every operation by domain with a stable operation ID", asyn
     "Adjustments",
     "Transfers",
   ]);
-  assert.equal(documentedOperations.length, 33);
+  assert.equal(documentedOperations.length, 34);
 
   for (const { method, operation, path } of documentedOperations) {
     assert.equal(
@@ -211,6 +211,7 @@ test("OpenAPI documents every accepted request input and access requirement", as
     "GET /members",
     "GET /products",
     "GET /warehouses",
+    "GET /warehouses/{warehouseId}/inventory",
     "GET /inventory",
     "GET /inventory/summary",
     "GET /inventory/adjustments",
@@ -313,6 +314,18 @@ test("OpenAPI documents password creation policy and legacy login compatibility"
   assert.equal(memberPassword?.maxLength, 128);
 });
 
+test("OpenAPI documents the latest-login-wins session lifecycle", async () => {
+  const response = await request(app).get("/openapi.json").expect(200);
+  const document = response.body as OpenApiDocument;
+  const registration = operation(document, "/auth/register", "post");
+  const login = operation(document, "/auth/login", "post");
+  const currentUser = operation(document, "/auth/me", "get");
+
+  assert.match(registration.description ?? "", /active session/i);
+  assert.match(login.description ?? "", /replace.*session/i);
+  assert.deepEqual(Object.keys(currentUser.responses ?? {}), ["200", "401"]);
+});
+
 test("OpenAPI documents archive lifecycle rules and failure responses", async () => {
   const response = await request(app).get("/openapi.json").expect(200);
   const document = response.body as OpenApiDocument;
@@ -343,4 +356,29 @@ test("OpenAPI documents archive lifecycle rules and failure responses", async ()
   );
   assert.match(warehouseArchive.description ?? "", /active inventory/i);
   assert.match(warehouseArchive.description ?? "", /history/i);
+});
+
+test("OpenAPI documents the Warehouse inventory view", async () => {
+  const response = await request(app).get("/openapi.json").expect(200);
+  const document = response.body as OpenApiDocument;
+  const path = "/warehouses/{warehouseId}/inventory";
+  const warehouseInventory = operation(document, path, "get");
+  const pathParameters = document.paths[path].parameters as OpenApiParameter[];
+
+  assert.deepEqual(warehouseInventory.tags, ["Warehouses"]);
+  assert.equal(warehouseInventory.operationId, "getWarehouseInventory");
+  assert.deepEqual(warehouseInventory.security, [{ bearerAuth: [] }]);
+  assert.deepEqual(parameterRefs(document, path, "get"), [
+    "#/components/parameters/Page",
+    "#/components/parameters/Limit",
+  ]);
+  assert.deepEqual(pathParameters, [
+    { $ref: "#/components/parameters/WarehouseId" },
+  ]);
+  assert.deepEqual(Object.keys(warehouseInventory.responses ?? {}), [
+    "200",
+    "404",
+  ]);
+  assert.match(warehouseInventory.description ?? "", /zero/i);
+  assert.match(warehouseInventory.description ?? "", /all.*page/i);
 });

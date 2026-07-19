@@ -29,6 +29,8 @@ intentionally excluded because the selected scope is REST-only.
 - **User authentication:** registration creates a global user, tenant, and `OWNER`
   membership atomically. Passwords use salted scrypt hashes; short-lived bearer tokens use
   HMAC-SHA256 signatures and are accepted only while the referenced membership still exists.
+  Each membership stores the latest active session generation; registration establishes it and
+  every successful login atomically replaces earlier token generations.
 - **Tenant scoping:** every tenant-owned lookup includes `tenantId`; middleware derives it
   from the authenticated user's active membership.
 - **Dynamic variants:** `Product.variantSchema` is JSON because merchants define their own
@@ -37,6 +39,10 @@ intentionally excluded because the selected scope is REST-only.
 - **Inventory safety:** stock changes run in a transaction with a guarded conditional
   update. Negative balances and integer overflow are rejected, and the adjustment ledger
   is written only after the stock update succeeds.
+- **Warehouse inventory view:** the Warehouse-oriented read model lists registered Stock Levels,
+  including zero balances, with active Product and Variant identity. Rows, pagination count, and
+  full-result quantity are read in one repeatable-read transaction so one response uses a
+  consistent database snapshot.
 - **Archive lifecycle:** products, variants, and warehouses can be archived only at zero
   stock. Archived resources are excluded from current catalog and inventory views while
   immutable adjustment and transfer history stays readable. Tenant-scoped product SKUs,

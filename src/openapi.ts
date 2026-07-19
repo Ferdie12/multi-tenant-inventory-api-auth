@@ -47,6 +47,8 @@ const paths = {
     post: {
       ...documented("Authentication", "registerOwner"),
       summary: "Register owner and tenant",
+      description:
+        "Creates the user's first active session. Issuing a later login token replaces this session.",
       requestBody: jsonRequest("RegisterRequest"),
       responses: { 201: response("Registered") },
     },
@@ -55,6 +57,8 @@ const paths = {
     post: {
       ...documented("Authentication", "login"),
       summary: "Login",
+      description:
+        "Authenticates the user and replaces the user's previous active session. Tokens from earlier sessions return 401 SESSION_REPLACED.",
       requestBody: jsonRequest("LoginRequest"),
       responses: { 200: response("Authenticated") },
     },
@@ -64,7 +68,10 @@ const paths = {
       ...secured,
       ...documented("Authentication", "getCurrentUser"),
       summary: "Current authentication context",
-      responses: { 200: response("Current user") },
+      responses: {
+        200: response("Current user"),
+        401: response("Invalid, expired, removed, or replaced session"),
+      },
     },
   },
   "/members": {
@@ -237,6 +244,21 @@ const paths = {
       },
     },
   },
+  "/warehouses/{warehouseId}/inventory": {
+    parameters: [{ $ref: "#/components/parameters/WarehouseId" }],
+    get: {
+      ...secured,
+      ...documented("Warehouses", "getWarehouseInventory"),
+      summary: "List Warehouse Variant inventory",
+      description:
+        "Lists current Product and Variant Stock Levels registered at the Warehouse, including zero-quantity levels. totalQuantity covers all matching rows across all result pages.",
+      parameters: parameterReferences("Page", "Limit"),
+      responses: {
+        200: response("Warehouse inventory"),
+        404: response("Warehouse not found"),
+      },
+    },
+  },
   "/inventory": {
     get: {
       ...secured,
@@ -357,7 +379,13 @@ export const openApiDocument = {
   paths,
   components: {
     securitySchemes: {
-      bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+      bearerAuth: {
+        type: "http",
+        scheme: "bearer",
+        bearerFormat: "JWT",
+        description:
+          "Only the latest token generation for the current tenant membership is accepted.",
+      },
     },
     parameters: {
       ProductId: {

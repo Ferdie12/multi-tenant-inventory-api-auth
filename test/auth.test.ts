@@ -1,13 +1,18 @@
 import test, { after, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { promisify } from "node:util";
-import { randomBytes, scrypt as scryptCallback } from "node:crypto";
+import {
+  createHmac,
+  randomBytes,
+  scrypt as scryptCallback,
+} from "node:crypto";
 import request from "supertest";
 
 import { prisma } from "../src/application/database";
 import { closeRedis } from "../src/application/redis";
 import { createApp } from "../src/app";
 import { createAuthRouter } from "../src/routes/auth";
+import { authTokenSecret } from "../src/security/access-token";
 import { resetTestDatabase } from "./support/database";
 import { clearTestRateLimitKeys } from "./support/redis";
 
@@ -133,6 +138,106 @@ test("registered user can log in with only email and password", async () => {
   assert.equal(response.body.data.tenant.id, registration.tenant.id);
   assert.equal(response.body.data.membership.role, "OWNER");
   assert.ok(response.body.data.accessToken);
+});
+
+test("only the newest login session remains active", async () => {
+  const input = {
+    tenantName: "Single Session Store",
+    name: "Owner",
+    email: "single-session@example.com",
+    password: "Correct horse battery staple!",
+  };
+  const registration = (
+    await request(app).post("/auth/register").send(input).expect(201)
+  ).body.data;
+  const credentials = { email: input.email, password: input.password };
+  const firstLogin = (
+    await request(app).post("/auth/login").send(credentials).expect(200)
+  ).body.data;
+  const secondLogin = (
+    await request(app).post("/auth/login").send(credentials).expect(200)
+  ).body.data;
+
+  for (const accessToken of [
+    registration.accessToken,
+    firstLogin.accessToken,
+  ]) {
+    const replaced = await request(app)
+      .get("/auth/me")
+      .set("authorization", `Bearer ${accessToken}`)
+      .expect(401);
+    assert.equal(replaced.body.code, "SESSION_REPLACED");
+  }
+
+  await request(app)
+    .get("/auth/me")
+    .set("authorization", `Bearer ${secondLogin.accessToken}`)
+    .expect(200);
+});
+
+test("tokens issued without a session generation are rejected through HTTP", async () => {
+  const registration = (
+    await request(app)
+      .post("/auth/register")
+      .send({
+        tenantName: "Legacy Token Store",
+        name: "Owner",
+        email: "legacy-token@example.com",
+        password: "Correct horse battery staple!",
+      })
+      .expect(201)
+  ).body.data;
+  const [encodedHeader, encodedPayload] = registration.accessToken.split(".");
+  const payload = JSON.parse(
+    Buffer.from(encodedPayload, "base64url").toString(),
+  ) as Record<string, unknown>;
+  delete payload.sessionGeneration;
+  const legacyPayload = Buffer.from(JSON.stringify(payload)).toString(
+    "base64url",
+  );
+  const unsignedToken = `${encodedHeader}.${legacyPayload}`;
+  const signature = createHmac("sha256", authTokenSecret())
+    .update(unsignedToken)
+    .digest("base64url");
+
+  const response = await request(app)
+    .get("/auth/me")
+    .set("authorization", `Bearer ${unsignedToken}.${signature}`)
+    .expect(401);
+  assert.equal(response.body.code, "SESSION_REPLACED");
+});
+
+test("concurrent logins leave exactly one active session", async () => {
+  const input = {
+    tenantName: "Concurrent Login Store",
+    name: "Owner",
+    email: "concurrent-login@example.com",
+    password: "Correct horse battery staple!",
+  };
+  await request(app).post("/auth/register").send(input).expect(201);
+  const credentials = { email: input.email, password: input.password };
+
+  const logins = await Promise.all([
+    request(app).post("/auth/login").send(credentials),
+    request(app).post("/auth/login").send(credentials),
+  ]);
+  assert.deepEqual(
+    logins.map(({ status }) => status),
+    [200, 200],
+  );
+
+  const probes = await Promise.all(
+    logins.map(({ body }) =>
+      request(app)
+        .get("/auth/me")
+        .set("authorization", `Bearer ${body.data.accessToken}`),
+    ),
+  );
+  assert.deepEqual(probes.map(({ status }) => status).sort(), [200, 401]);
+  assert.equal(
+    probes.find(({ status }) => status === 401)?.body.code,
+    "SESSION_REPLACED",
+  );
 });
 
 test("database prevents one user from belonging to a second tenant", async () => {

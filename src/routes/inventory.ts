@@ -9,6 +9,7 @@ import {
   listStockSummaryController,
   listWarehousesController,
   getWarehouseController,
+  getWarehouseInventoryController,
   updateWarehouseController,
   archiveWarehouseController,
   getAdjustmentController,
@@ -37,6 +38,12 @@ inventoryRouter.get(
   requireTenant,
   requireCatalogManager,
   getWarehouseController,
+);
+inventoryRouter.get(
+  "/warehouses/:warehouseId/inventory",
+  requireTenant,
+  requireCatalogManager,
+  getWarehouseInventoryController,
 );
 inventoryRouter.patch(
   "/warehouses/:warehouseId",

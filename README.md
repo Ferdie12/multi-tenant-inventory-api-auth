@@ -119,9 +119,9 @@ stored using versioned salted scrypt hashes. New registration and member passwor
 9–128 Unicode characters, include an uppercase letter and a punctuation mark or symbol,
 and contain no control characters. Login accepts 1–128 characters so existing legacy
 passwords remain usable; successful legacy logins are upgraded to the current hash format.
-The returned access token identifies a user membership;
-middleware verifies both its HMAC signature and the current membership record before
-deriving `userId`, `tenantId`, and role.
+The returned access token identifies a user membership and establishes that user's active
+session. Middleware verifies its HMAC signature, session generation, and current membership
+record before deriving `userId`, `tenantId`, and role.
 
 ```bash
 curl -X POST http://localhost:3000/auth/register \
@@ -136,10 +136,17 @@ curl http://localhost:3000/products \
   -H 'authorization: Bearer ACCESS_TOKEN'
 ```
 
-`POST /auth/login` issues another access token and `GET /auth/me` returns the active
-user, tenant, and membership role. Removing the membership immediately prevents the token
-from authorizing further requests. Inventory adjustments and transfers made through bearer
-authentication record `performedByUserId`.
+`POST /auth/login` issues the only active access token generation for the user. A later
+successful login replaces every earlier token; requests using a replaced token return
+`401 SESSION_REPLACED`. `GET /auth/me` returns the active user, tenant, and membership role.
+Removing the membership immediately prevents the token from authorizing further requests.
+Inventory adjustments and transfers made through bearer authentication record
+`performedByUserId`.
+
+Deploying the single-session migration invalidates tokens issued by earlier application
+versions because they do not carry a session generation. Users must log in again once after
+deployment. The rule limits active token generations, not physical devices: copying the current
+bearer token still copies the same logical session.
 
 Login accepts only `email` and `password`; the login password rule remains backward-compatible
 with existing accounts. Registration atomically creates the user's tenant
@@ -250,6 +257,7 @@ request's **Examples** menu in Postman to view a response without sending the re
 | `POST`               | `/warehouses`                                                          | Create a warehouse                          |
 | `GET`                | `/warehouses`                                                          | List active warehouses                      |
 | `GET, PATCH, DELETE` | `/warehouses/:warehouseId`                                             | Read, update, or archive a warehouse        |
+| `GET`                | `/warehouses/:warehouseId/inventory?page=1&limit=50`                   | List registered variants and total quantity |
 | `POST`               | `/inventory/adjustments`                                               | Atomically add or remove stock              |
 | `POST`               | `/inventory/transfers`                                                 | Atomically move stock between warehouses    |
 | `GET`                | `/inventory?variantId=...&warehouseId=...&page=1&limit=50`             | Read stock levels with pagination           |
@@ -270,6 +278,13 @@ transfer history remains readable.
 Product SKUs, variant SKUs, and warehouse codes are permanent tenant-scoped identifiers.
 Archiving does not release them for reuse, so creating another resource with an archived
 identifier returns `409 Conflict`. Requests for an already archived resource return `404`.
+
+`GET /warehouses/:warehouseId/inventory` provides the Warehouse-oriented current view. It
+returns Warehouse identity, `totalQuantity` across all matching pages, and paginated Variant
+rows with Product identity, SKU, attributes, quantity, and stock update time. A Stock Level
+whose quantity returned to zero remains visible; a catalog Variant that never had a Stock Level
+at that Warehouse is not synthesized. Archived Warehouses return `404`, while archived Products
+and Variants are excluded.
 
 List endpoints keep `data` as an array and return pagination metadata outside it:
 

@@ -16,6 +16,7 @@ type AuthMembership = {
   userId: string;
   tenantId: string;
   role: TenantRole;
+  sessionGeneration: number;
   tenant: { id: string; name: string; createdAt: Date };
 };
 
@@ -29,6 +30,7 @@ function authResponse(user: AuthUser, membership: AuthMembership) {
       membershipId: membership.id,
       tenantId: membership.tenantId,
       role: membership.role,
+      sessionGeneration: membership.sessionGeneration,
     }),
     tokenType: "Bearer",
     expiresIn: Number(process.env.AUTH_TOKEN_TTL_SECONDS ?? 3600),
@@ -71,6 +73,9 @@ export async function register(input: RegisterInput) {
 export async function login(input: LoginInput) {
   const user = await prisma.user.findUnique({
     where: { email: input.email },
+    include: {
+      membership: { select: { id: true, tenantId: true } },
+    },
   });
   if (!user) {
     await verifyUnknownPassword(input.password);
@@ -84,23 +89,43 @@ export async function login(input: LoginInput) {
   if (!passwordVerification.matches) {
     throw new HttpError(401, "Invalid email or password");
   }
-
-  const membership = await prisma.tenantMembership.findFirst({
-    where: { userId: user.id },
-    include: {
-      tenant: { select: { id: true, name: true, createdAt: true } },
-    },
-  });
-  if (!membership) {
+  const loginMembership = user.membership;
+  if (!loginMembership) {
     throw new HttpError(401, "Invalid email or password");
   }
 
-  if (passwordVerification.needsRehash) {
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash: await hashPassword(input.password) },
+  const nextPasswordHash = passwordVerification.needsRehash
+    ? await hashPassword(input.password)
+    : undefined;
+  const membership = await prisma.$transaction(async (tx) => {
+    const updated = await tx.tenantMembership.updateMany({
+      where: {
+        id: loginMembership.id,
+        userId: user.id,
+        tenantId: loginMembership.tenantId,
+      },
+      data: { sessionGeneration: { increment: 1 } },
     });
-  }
+    if (updated.count !== 1) {
+      throw new HttpError(401, "Invalid email or password");
+    }
+    if (nextPasswordHash) {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash: nextPasswordHash },
+      });
+    }
+    return tx.tenantMembership.findFirstOrThrow({
+      where: {
+        id: loginMembership.id,
+        userId: user.id,
+        tenantId: loginMembership.tenantId,
+      },
+      include: {
+        tenant: { select: { id: true, name: true, createdAt: true } },
+      },
+    });
+  });
 
   return authResponse(user, membership);
 }

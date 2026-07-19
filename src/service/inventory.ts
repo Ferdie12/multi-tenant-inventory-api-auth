@@ -76,6 +76,59 @@ export async function getWarehouse(tenantId: string, warehouseId: string) {
   return warehouse;
 }
 
+export async function getWarehouseInventory(
+  tenantId: string,
+  warehouseId: string,
+  { page, limit }: { page: number; limit: number },
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      const warehouse = await tx.warehouse.findFirst({
+        where: { id: warehouseId, tenantId, ...active },
+        select: { id: true, name: true, code: true },
+      });
+      if (!warehouse) resourceNotFound("Warehouse");
+
+      const where: Prisma.StockLevelWhereInput = {
+        tenantId,
+        warehouseId,
+        variant: { ...active, product: active },
+      };
+      const variants = await tx.stockLevel.findMany({
+        where,
+        select: {
+          quantity: true,
+          updatedAt: true,
+          variant: {
+            select: {
+              id: true,
+              sku: true,
+              attributes: true,
+              product: { select: { id: true, name: true, sku: true } },
+            },
+          },
+        },
+        orderBy: { variantId: "asc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      });
+      const totalItems = await tx.stockLevel.count({ where });
+      const total = await tx.stockLevel.aggregate({
+        where,
+        _sum: { quantity: true },
+      });
+
+      return {
+        warehouse,
+        totalQuantity: total._sum.quantity ?? 0,
+        variants,
+        pagination: buildPagination(page, limit, totalItems),
+      };
+    },
+    { isolationLevel: "RepeatableRead" },
+  );
+}
+
 export async function updateWarehouse(
   tenantId: string,
   warehouseId: string,

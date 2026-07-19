@@ -26,6 +26,14 @@ export async function resolveBearerMembership(req: Request) {
     }
   });
   if (!membership) throw new HttpError(401, "Access token membership is no longer active");
+  if (payload.sessionGeneration !== membership.sessionGeneration) {
+    throw new HttpError(
+      401,
+      "Access token was replaced by a newer login",
+      undefined,
+      "SESSION_REPLACED",
+    );
+  }
   return membership;
 }
 
