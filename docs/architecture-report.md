@@ -15,9 +15,8 @@ intentionally excluded because the selected scope is REST-only.
 - **User authentication:** registration creates a global user, tenant, and `OWNER`
   membership atomically. Passwords use salted scrypt hashes; short-lived bearer tokens use
   HMAC-SHA256 signatures and are accepted only while the referenced membership still exists.
-- **Tenant scoping:** every tenant-owned lookup includes `tenantId`; middleware normally
-  derives it from the authenticated user's active membership. The previous tenant API-key
-  flow remains temporarily supported for backward compatibility.
+- **Tenant scoping:** every tenant-owned lookup includes `tenantId`; middleware derives it
+  from the authenticated user's active membership.
 - **Dynamic variants:** `Product.variantSchema` is JSON because merchants define their own
   attributes. Joi validates the schema definition and the service validates each variant's
   attributes against that definition.
@@ -50,7 +49,7 @@ trusted without tests and manual review.
 ## Verification
 
 The project has HTTP tests for registration, login, token tampering, membership revocation,
-bearer and API-key tenant isolation, user audit identity, dynamic schema validation,
+bearer tenant isolation, user audit identity, dynamic schema validation,
 duplicate SKUs, multiple warehouses, negative-stock rejection, concurrent withdrawals,
 atomic transfer rollback, total stock summaries, and integer limits.
 Run `npm test` after configuring the separate `TEST_DATABASE_URL`.
