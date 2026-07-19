@@ -18,7 +18,8 @@
     "express": "5.1.0",
     "express-rate-limit": "^8.5.2",
     "helmet": "^8.3.0",
-    "joi": "^18.2.3"
+    "joi": "^18.2.3",
+    "swagger-ui-dist": "^5.32.9"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

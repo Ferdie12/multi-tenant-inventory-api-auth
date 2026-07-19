@@ -6,7 +6,7 @@ export const idempotencyKeyInput = Joi.string()
   .trim()
   .min(1)
   .max(200)
-  .optional();
+  .required();
 
 export const warehouseInput = Joi.object({
   name: Joi.string().trim().min(1).max(160).required(),
@@ -16,8 +16,8 @@ export const warehouseInput = Joi.object({
 export const warehouseUpdateInput = Joi.object({
   name: Joi.string().trim().min(1).max(160),
   code: Joi.string().trim().min(1).max(60),
-  version: Joi.number().integer().min(1),
-}).min(1);
+  version: Joi.number().integer().min(1).required(),
+}).or("name", "code");
 
 export const warehouseParams = Joi.object({
   warehouseId: Joi.string().guid({ version: "uuidv4" }).required(),

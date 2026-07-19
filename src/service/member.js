@@ -2,6 +2,8 @@ import { prisma } from "../application/database.js";
 import { HttpError } from "../error/response-error.js";
 import { hashPassword } from "../security/password.js";
 import { buildPagination } from "../validation/common.js";
+import { serializableTransaction } from "../application/transaction.js";
+import { writeAudit } from "./audit.js";
 
 function memberView(membership) {
   return {
@@ -36,7 +38,7 @@ export async function listMembers(tenantId, { page, limit }) {
   };
 }
 
-export async function createMember(tenantId, input) {
+export async function createMember(tenantId, input, actorUserId) {
   const passwordHash = await hashPassword(input.password);
   try {
     const result = await prisma.$transaction(async (tx) => {
@@ -46,6 +48,14 @@ export async function createMember(tenantId, input) {
       const membership = await tx.tenantMembership.create({
         data: { tenantId, userId: user.id, role: "ADMIN" },
         include: includeUser,
+      });
+      await writeAudit(tx, {
+        tenantId,
+        actorUserId,
+        action: "CREATE",
+        resourceType: "TenantMembership",
+        resourceId: membership.id,
+        after: { userId: user.id, role: membership.role },
       });
       return membership;
     });
@@ -57,42 +67,70 @@ export async function createMember(tenantId, input) {
   }
 }
 
-export async function updateMember(tenantId, membershipId, input) {
-  const membership = await prisma.tenantMembership.findFirst({
-    where: { id: membershipId, tenantId },
-    include: includeUser,
+export async function updateMember(tenantId, membershipId, input, actorUserId) {
+  return serializableTransaction(async (tx) => {
+    const membership = await tx.tenantMembership.findFirst({
+      where: { id: membershipId, tenantId },
+      include: includeUser,
+    });
+    if (!membership) throw new HttpError(404, "Membership not found");
+    if (membership.role === "OWNER")
+      throw new HttpError(
+        409,
+        "Owner membership cannot be demoted",
+        undefined,
+        "OWNER_INVARIANT",
+      );
+    await tx.tenantMembership.updateMany({
+      where: { id: membershipId, tenantId },
+      data: { role: input.role },
+    });
+    const updated = await tx.tenantMembership.findFirst({
+      where: { id: membershipId, tenantId },
+      include: includeUser,
+    });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId,
+      action: "UPDATE",
+      resourceType: "TenantMembership",
+      resourceId: membershipId,
+      before: { role: membership.role },
+      after: { role: updated.role },
+    });
+    return memberView(updated);
   });
-  if (!membership) throw new HttpError(404, "Membership not found");
-  if (membership.role === "OWNER")
-    throw new HttpError(
-      409,
-      "Owner membership cannot be demoted",
-      undefined,
-      "OWNER_INVARIANT",
-    );
-  const updated = await prisma.tenantMembership.update({
-    where: { id: membershipId },
-    data: { role: input.role },
-    include: includeUser,
-  });
-  return memberView(updated);
 }
 
 export async function removeMember(
   tenantId,
   membershipId,
   currentMembershipId,
+  actorUserId,
 ) {
-  const membership = await prisma.tenantMembership.findFirst({
-    where: { id: membershipId, tenantId },
+  return serializableTransaction(async (tx) => {
+    const membership = await tx.tenantMembership.findFirst({
+      where: { id: membershipId, tenantId },
+    });
+    if (!membership) throw new HttpError(404, "Membership not found");
+    if (membership.id === currentMembershipId || membership.role === "OWNER")
+      throw new HttpError(
+        409,
+        "Owner membership cannot be removed",
+        undefined,
+        "OWNER_INVARIANT",
+      );
+    await tx.tenantMembership.deleteMany({
+      where: { id: membershipId, tenantId },
+    });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId,
+      action: "REMOVE",
+      resourceType: "TenantMembership",
+      resourceId: membershipId,
+      before: { userId: membership.userId, role: membership.role },
+      after: { removed: true },
+    });
   });
-  if (!membership) throw new HttpError(404, "Membership not found");
-  if (membership.id === currentMembershipId || membership.role === "OWNER")
-    throw new HttpError(
-      409,
-      "Owner membership cannot be removed",
-      undefined,
-      "OWNER_INVARIANT",
-    );
-  await prisma.tenantMembership.delete({ where: { id: membershipId } });
 }

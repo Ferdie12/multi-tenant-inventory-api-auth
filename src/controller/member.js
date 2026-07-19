@@ -28,7 +28,7 @@ export async function createMemberController(req, res) {
   return sendSuccess(res, {
     status: 201,
     message: "Member created successfully",
-    data: await createMember(req.tenantId, input),
+    data: await createMember(req.tenantId, input, req.userId),
   });
 }
 
@@ -37,12 +37,17 @@ export async function updateMemberController(req, res) {
   const input = validate(updateMemberInput, req.body);
   return sendSuccess(res, {
     message: "Member updated successfully",
-    data: await updateMember(req.tenantId, membershipId, input),
+    data: await updateMember(req.tenantId, membershipId, input, req.userId),
   });
 }
 
 export async function removeMemberController(req, res) {
   const { membershipId } = validate(memberParams, req.params);
-  await removeMember(req.tenantId, membershipId, req.auth.membership.id);
+  await removeMember(
+    req.tenantId,
+    membershipId,
+    req.auth.membership.id,
+    req.userId,
+  );
   return res.status(204).send();
 }

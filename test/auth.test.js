@@ -27,7 +27,7 @@ test("registration creates an owner user and returns a bearer token", async () =
       tenantName: "Acme Store",
       name: "Owner",
       email: "OWNER@EXAMPLE.COM",
-      password: "correct horse battery staple"
+      password: "correct horse battery staple",
     })
     .expect(201);
 
@@ -42,21 +42,23 @@ test("registration creates an owner user and returns a bearer token", async () =
 });
 
 test("registered user can log in with only email and password", async () => {
-  const registration = (await request(app)
-    .post("/auth/register")
-    .send({
-      tenantName: "Acme Store",
-      name: "Owner",
-      email: "owner@example.com",
-      password: "correct horse battery staple"
-    })
-    .expect(201)).body.data;
+  const registration = (
+    await request(app)
+      .post("/auth/register")
+      .send({
+        tenantName: "Acme Store",
+        name: "Owner",
+        email: "owner@example.com",
+        password: "correct horse battery staple",
+      })
+      .expect(201)
+  ).body.data;
 
   const response = await request(app)
     .post("/auth/login")
     .send({
       email: "owner@example.com",
-      password: "correct horse battery staple"
+      password: "correct horse battery staple",
     })
     .expect(200);
 
@@ -67,48 +69,54 @@ test("registered user can log in with only email and password", async () => {
 });
 
 test("database prevents one user from belonging to a second tenant", async () => {
-  const firstRegistration = (await request(app)
-    .post("/auth/register")
-    .send({
-      tenantName: "Acme Store",
-      name: "Owner",
-      email: "owner@example.com",
-      password: "correct horse battery staple"
-    })
-    .expect(201)).body.data;
+  const firstRegistration = (
+    await request(app)
+      .post("/auth/register")
+      .send({
+        tenantName: "Acme Store",
+        name: "Owner",
+        email: "owner@example.com",
+        password: "correct horse battery staple",
+      })
+      .expect(201)
+  ).body.data;
 
-  const secondRegistration = (await request(app)
-    .post("/auth/register")
-    .send({
-      tenantName: "Second Store",
-      name: "Second Owner",
-      email: "second-owner@example.com",
-      password: "correct horse battery staple"
-    })
-    .expect(201)).body.data;
+  const secondRegistration = (
+    await request(app)
+      .post("/auth/register")
+      .send({
+        tenantName: "Second Store",
+        name: "Second Owner",
+        email: "second-owner@example.com",
+        password: "correct horse battery staple",
+      })
+      .expect(201)
+  ).body.data;
 
   await assert.rejects(
     prisma.tenantMembership.create({
       data: {
         userId: firstRegistration.user.id,
         tenantId: secondRegistration.tenant.id,
-        role: "STAFF"
-      }
+        role: "ADMIN",
+      },
     }),
-    (error) => error.code === "P2002"
+    (error) => /** @type {any} */ (error).code === "P2002",
   );
 });
 
 test("authenticated user can inspect the active tenant membership", async () => {
-  const registration = (await request(app)
-    .post("/auth/register")
-    .send({
-      tenantName: "Acme Store",
-      name: "Owner",
-      email: "owner@example.com",
-      password: "correct horse battery staple"
-    })
-    .expect(201)).body.data;
+  const registration = (
+    await request(app)
+      .post("/auth/register")
+      .send({
+        tenantName: "Acme Store",
+        name: "Owner",
+        email: "owner@example.com",
+        password: "correct horse battery staple",
+      })
+      .expect(201)
+  ).body.data;
 
   const response = await request(app)
     .get("/auth/me")
@@ -118,26 +126,28 @@ test("authenticated user can inspect the active tenant membership", async () => 
   assert.deepEqual(response.body.data, {
     user: registration.user,
     tenant: registration.tenant,
-    membership: registration.membership
+    membership: registration.membership,
   });
 });
 
 test("login rejects an incorrect password without revealing account details", async () => {
-  const registration = (await request(app)
-    .post("/auth/register")
-    .send({
-      tenantName: "Acme Store",
-      name: "Owner",
-      email: "owner@example.com",
-      password: "correct horse battery staple"
-    })
-    .expect(201)).body.data;
+  const registration = (
+    await request(app)
+      .post("/auth/register")
+      .send({
+        tenantName: "Acme Store",
+        name: "Owner",
+        email: "owner@example.com",
+        password: "correct horse battery staple",
+      })
+      .expect(201)
+  ).body.data;
 
   const response = await request(app)
     .post("/auth/login")
     .send({
       email: "owner@example.com",
-      password: "incorrect password value"
+      password: "incorrect password value",
     })
     .expect(401);
 
@@ -149,7 +159,7 @@ test("registration rejects an email that is already registered", async () => {
     tenantName: "Acme Store",
     name: "Owner",
     email: "owner@example.com",
-    password: "correct horse battery staple"
+    password: "correct horse battery staple",
   };
   await request(app).post("/auth/register").send(input).expect(201);
   const response = await request(app)
@@ -161,37 +171,44 @@ test("registration rejects an email that is already registered", async () => {
 });
 
 test("removing a tenant membership revokes an existing access token", async () => {
-  const registration = (await request(app)
-    .post("/auth/register")
-    .send({
-      tenantName: "Acme Store",
-      name: "Owner",
-      email: "owner@example.com",
-      password: "correct horse battery staple"
-    })
-    .expect(201)).body.data;
+  const registration = (
+    await request(app)
+      .post("/auth/register")
+      .send({
+        tenantName: "Acme Store",
+        name: "Owner",
+        email: "owner@example.com",
+        password: "correct horse battery staple",
+      })
+      .expect(201)
+  ).body.data;
 
   await prisma.tenantMembership.delete({
-    where: { id: registration.membership.id }
+    where: { id: registration.membership.id },
   });
   const response = await request(app)
     .get("/auth/me")
     .set("authorization", `Bearer ${registration.accessToken}`)
     .expect(401);
 
-  assert.equal(response.body.message, "Access token membership is no longer active");
+  assert.equal(
+    response.body.message,
+    "Access token membership is no longer active",
+  );
 });
 
 test("bearer-authenticated user can access tenant-owned catalog routes", async () => {
-  const registration = (await request(app)
-    .post("/auth/register")
-    .send({
-      tenantName: "Acme Store",
-      name: "Owner",
-      email: "owner@example.com",
-      password: "correct horse battery staple"
-    })
-    .expect(201)).body.data;
+  const registration = (
+    await request(app)
+      .post("/auth/register")
+      .send({
+        tenantName: "Acme Store",
+        name: "Owner",
+        email: "owner@example.com",
+        password: "correct horse battery staple",
+      })
+      .expect(201)
+  ).body.data;
   const authorization = `Bearer ${registration.accessToken}`;
 
   await request(app)
@@ -200,7 +217,7 @@ test("bearer-authenticated user can access tenant-owned catalog routes", async (
     .send({
       name: "T-Shirt",
       sku: "SHIRT",
-      variantSchema: { size: { type: "string", required: true } }
+      variantSchema: { size: { type: "string", required: true } },
     })
     .expect(201);
   const response = await request(app)
@@ -214,28 +231,32 @@ test("bearer-authenticated user can access tenant-owned catalog routes", async (
 
 test("bearer authentication preserves tenant isolation", async () => {
   async function registerUser(tenantName, email) {
-    return (await request(app)
-      .post("/auth/register")
-      .send({
-        tenantName,
-        name: "Owner",
-        email,
-        password: "correct horse battery staple"
-      })
-      .expect(201)).body.data;
+    return (
+      await request(app)
+        .post("/auth/register")
+        .send({
+          tenantName,
+          name: "Owner",
+          email,
+          password: "correct horse battery staple",
+        })
+        .expect(201)
+    ).body.data;
   }
 
   const tenantA = await registerUser("Store A", "a@example.com");
   const tenantB = await registerUser("Store B", "b@example.com");
-  const product = (await request(app)
-    .post("/products")
-    .set("authorization", `Bearer ${tenantA.accessToken}`)
-    .send({
-      name: "Private Product",
-      sku: "PRIVATE",
-      variantSchema: { size: { type: "string" } }
-    })
-    .expect(201)).body.data;
+  const product = (
+    await request(app)
+      .post("/products")
+      .set("authorization", `Bearer ${tenantA.accessToken}`)
+      .send({
+        name: "Private Product",
+        sku: "PRIVATE",
+        variantSchema: { size: { type: "string" } },
+      })
+      .expect(201)
+  ).body.data;
 
   await request(app)
     .post(`/products/${product.id}/variants`)
@@ -259,61 +280,73 @@ test("protected routes reject a tampered bearer token", async () => {
 });
 
 test("bearer-authenticated inventory adjustments record the acting user", async () => {
-  const registration = (await request(app)
-    .post("/auth/register")
-    .send({
-      tenantName: "Acme Store",
-      name: "Owner",
-      email: "owner@example.com",
-      password: "correct horse battery staple"
-    })
-    .expect(201)).body.data;
+  const registration = (
+    await request(app)
+      .post("/auth/register")
+      .send({
+        tenantName: "Acme Store",
+        name: "Owner",
+        email: "owner@example.com",
+        password: "correct horse battery staple",
+      })
+      .expect(201)
+  ).body.data;
   const authorization = `Bearer ${registration.accessToken}`;
-  const product = (await request(app)
-    .post("/products")
-    .set("authorization", authorization)
-    .send({
-      name: "T-Shirt",
-      sku: "SHIRT",
-      variantSchema: { size: { type: "string", required: true } }
-    })
-    .expect(201)).body.data;
-  const variant = (await request(app)
-    .post(`/products/${product.id}/variants`)
-    .set("authorization", authorization)
-    .send({ sku: "SHIRT-M", attributes: { size: "M" } })
-    .expect(201)).body.data;
-  const warehouse = (await request(app)
-    .post("/warehouses")
-    .set("authorization", authorization)
-    .send({ name: "Jakarta", code: "JKT" })
-    .expect(201)).body.data;
+  const product = (
+    await request(app)
+      .post("/products")
+      .set("authorization", authorization)
+      .send({
+        name: "T-Shirt",
+        sku: "SHIRT",
+        variantSchema: { size: { type: "string", required: true } },
+      })
+      .expect(201)
+  ).body.data;
+  const variant = (
+    await request(app)
+      .post(`/products/${product.id}/variants`)
+      .set("authorization", authorization)
+      .send({ sku: "SHIRT-M", attributes: { size: "M" } })
+      .expect(201)
+  ).body.data;
+  const warehouse = (
+    await request(app)
+      .post("/warehouses")
+      .set("authorization", authorization)
+      .send({ name: "Jakarta", code: "JKT" })
+      .expect(201)
+  ).body.data;
 
   const response = await request(app)
     .post("/inventory/adjustments")
     .set("authorization", authorization)
+    .set("Idempotency-Key", "auth-adjustment")
     .send({ variantId: variant.id, warehouseId: warehouse.id, delta: 5 })
     .expect(201);
 
   assert.equal(response.body.data.performedByUserId, registration.user.id);
 
-  const target = (await request(app)
-    .post("/warehouses")
-    .set("authorization", authorization)
-    .send({ name: "Bandung", code: "BDG" })
-    .expect(201)).body.data;
+  const target = (
+    await request(app)
+      .post("/warehouses")
+      .set("authorization", authorization)
+      .send({ name: "Bandung", code: "BDG" })
+      .expect(201)
+  ).body.data;
   const transfer = await request(app)
     .post("/inventory/transfers")
     .set("authorization", authorization)
+    .set("Idempotency-Key", "auth-transfer")
     .send({
       variantId: variant.id,
       sourceWarehouseId: warehouse.id,
       targetWarehouseId: target.id,
-      quantity: 2
+      quantity: 2,
     })
     .expect(201);
   assert.equal(
     transfer.body.data.transfer.performedByUserId,
-    registration.user.id
+    registration.user.id,
   );
 });

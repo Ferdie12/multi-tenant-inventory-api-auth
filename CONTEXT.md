@@ -2,7 +2,7 @@
 
 - **Tenant**: A merchant whose catalog, warehouses, variants, and inventory are isolated from every other merchant.
 - **User**: A human identity authenticated by email and password.
-- **Tenant membership**: A user's access to one tenant. `OWNER` controls membership; `OWNER` and `ADMIN` manage catalog and inventory resources.
+- **Tenant membership**: A user's access to one tenant. `OWNER` controls membership changes; `OWNER` and `ADMIN` may list members and manage catalog and inventory resources.
 - **Product**: A tenant-owned catalog item that defines the allowed shape of its variants.
 - **Variant schema**: A tenant-defined map of attribute names to string, number, or boolean constraints.
 - **Variant**: A sellable SKU whose attributes satisfy its product's variant schema.

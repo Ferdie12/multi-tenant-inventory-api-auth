@@ -106,6 +106,7 @@ test("product and variant CRUD validates schema compatibility and archives safel
       variantSchema: {
         color: { type: "string", required: true, values: ["white"] },
       },
+      version: updated.body.data.version,
     })
     .expect(409);
   assert.equal(incompatible.body.code, "SCHEMA_INCOMPATIBLE");
@@ -179,6 +180,90 @@ test("warehouse archive is stock-aware and adjustment idempotency prevents dupli
   assert.equal(archive.body.code, "WAREHOUSE_HAS_STOCK");
 });
 
+test("stock mutations require an idempotency key and archived ledgers remain readable", async () => {
+  const tenant = await registerTenant(app, "History");
+  const { product, variant } = await createCatalog(tenant);
+  const warehouse = (
+    await request(app)
+      .post("/warehouses")
+      .set(tenantHeaders(tenant))
+      .send({ name: "Jakarta", code: "JKT" })
+      .expect(201)
+  ).body.data;
+  const mutation = {
+    variantId: variant.id,
+    warehouseId: warehouse.id,
+    delta: 1,
+  };
+  await request(app)
+    .post("/inventory/adjustments")
+    .set(tenantHeaders(tenant))
+    .unset("Idempotency-Key")
+    .send(mutation)
+    .expect(400);
+  const adjustment = (
+    await request(app)
+      .post("/inventory/adjustments")
+      .set(tenantHeaders(tenant))
+      .set("Idempotency-Key", "history-1")
+      .send(mutation)
+      .expect(201)
+  ).body.data;
+  await request(app)
+    .post("/inventory/adjustments")
+    .set(tenantHeaders(tenant))
+    .set("Idempotency-Key", "history-2")
+    .send({ ...mutation, delta: -1 })
+    .expect(201);
+  await request(app)
+    .delete(`/products/${product.id}/variants/${variant.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(204);
+  const history = await request(app)
+    .get(`/inventory/adjustments?variantId=${variant.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(200);
+  assert.equal(history.body.data.length, 2);
+  await request(app)
+    .get(`/inventory/adjustments/${adjustment.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(200);
+});
+
+test("concurrent requests with one idempotency key converge to one adjustment", async () => {
+  const tenant = await registerTenant(app, "ConcurrentIdempotency");
+  const { variant } = await createCatalog(tenant);
+  const warehouse = (
+    await request(app)
+      .post("/warehouses")
+      .set(tenantHeaders(tenant))
+      .send({ name: "Jakarta", code: "JKT" })
+      .expect(201)
+  ).body.data;
+  const input = { variantId: variant.id, warehouseId: warehouse.id, delta: 2 };
+  const responses = await Promise.all([
+    request(app)
+      .post("/inventory/adjustments")
+      .set(tenantHeaders(tenant))
+      .set("Idempotency-Key", "same-concurrent-key")
+      .send(input),
+    request(app)
+      .post("/inventory/adjustments")
+      .set(tenantHeaders(tenant))
+      .set("Idempotency-Key", "same-concurrent-key")
+      .send(input),
+  ]);
+  assert.deepEqual(
+    responses.map((response) => response.status).sort(),
+    [201, 201],
+  );
+  const stock = await request(app)
+    .get(`/inventory?variantId=${variant.id}&warehouseId=${warehouse.id}`)
+    .set(tenantHeaders(tenant))
+    .expect(200);
+  assert.equal(stock.body.data[0].quantity, 2);
+});
+
 test("OpenAPI and Swagger endpoints describe bearer authentication", async () => {
   const spec = await request(app).get("/openapi.json").expect(200);
   assert.equal(spec.body.openapi, "3.1.0");
@@ -188,5 +273,5 @@ test("OpenAPI and Swagger endpoints describe bearer authentication", async () =>
   );
   assert.ok(spec.body.paths["/inventory/adjustments"]);
   const docs = await request(app).get("/docs").expect(200);
-  assert.match(docs.text, /SwaggerUIBundle/);
+  assert.match(docs.text, /swagger-ui-bundle\.js/);
 });

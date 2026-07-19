@@ -1,6 +1,8 @@
 import { prisma } from "../application/database.js";
 import { HttpError } from "../error/response-error.js";
 import { buildPagination } from "../validation/common.js";
+import { serializableTransaction } from "../application/transaction.js";
+import { writeAudit } from "./audit.js";
 
 const MAX_STOCK_QUANTITY = 2147483647;
 const active = { archivedAt: null };
@@ -17,8 +19,21 @@ function resourceNotFound(name) {
   throw new HttpError(404, `${name} not found`);
 }
 
-export async function createWarehouse(tenantId, data) {
-  return prisma.warehouse.create({ data: { ...data, tenantId } });
+export async function createWarehouse(tenantId, data, actorUserId) {
+  return serializableTransaction(async (tx) => {
+    const warehouse = await tx.warehouse.create({
+      data: { ...data, tenantId },
+    });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId,
+      action: "CREATE",
+      resourceType: "Warehouse",
+      resourceId: warehouse.id,
+      after: { name: warehouse.name, code: warehouse.code },
+    });
+    return warehouse;
+  });
 }
 
 export async function listWarehouses(tenantId, { page, limit }) {
@@ -43,9 +58,14 @@ export async function getWarehouse(tenantId, warehouseId) {
   return warehouse;
 }
 
-export async function updateWarehouse(tenantId, warehouseId, input) {
-  if (input.code !== undefined) {
-    const warehouse = await prisma.warehouse.findFirst({
+export async function updateWarehouse(
+  tenantId,
+  warehouseId,
+  input,
+  actorUserId,
+) {
+  return serializableTransaction(async (tx) => {
+    const warehouse = await tx.warehouse.findFirst({
       where: { id: warehouseId, tenantId, ...active },
       include: {
         _count: {
@@ -62,41 +82,61 @@ export async function updateWarehouse(tenantId, warehouseId, input) {
     const hasHistory = Object.values(warehouse._count).some(
       (count) => count > 0,
     );
-    if (input.code !== warehouse.code && hasHistory) {
+    if (
+      input.code !== undefined &&
+      input.code !== warehouse.code &&
+      hasHistory
+    ) {
       throw conflict(
         "Warehouse code cannot change after inventory history exists",
         "WAREHOUSE_CODE_IMMUTABLE",
       );
     }
-  }
-  const result = await prisma.warehouse.updateMany({
-    where: {
-      id: warehouseId,
-      tenantId,
-      ...active,
-      ...versionWhere(input.version),
-    },
-    data: {
-      ...(input.name === undefined ? {} : { name: input.name }),
-      ...(input.code === undefined ? {} : { code: input.code }),
-      version: { increment: 1 },
-    },
-  });
-  if (result.count !== 1) {
-    const existing = await prisma.warehouse.findFirst({
-      where: { id: warehouseId, tenantId, ...active },
+    const result = await tx.warehouse.updateMany({
+      where: {
+        id: warehouseId,
+        tenantId,
+        ...active,
+        ...versionWhere(input.version),
+      },
+      data: {
+        ...(input.name === undefined ? {} : { name: input.name }),
+        ...(input.code === undefined ? {} : { code: input.code }),
+        version: { increment: 1 },
+      },
     });
-    if (!existing) resourceNotFound("Warehouse");
-    throw conflict(
-      "Warehouse was modified by another request",
-      "CONCURRENT_MODIFICATION",
-    );
-  }
-  return getWarehouse(tenantId, warehouseId);
+    if (result.count !== 1) {
+      throw conflict(
+        "Warehouse was modified by another request",
+        "CONCURRENT_MODIFICATION",
+      );
+    }
+    const resultValue = await tx.warehouse.findUnique({
+      where: { id_tenantId: { id: warehouseId, tenantId } },
+    });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId,
+      action: "UPDATE",
+      resourceType: "Warehouse",
+      resourceId: warehouseId,
+      before: {
+        name: warehouse.name,
+        code: warehouse.code,
+        version: warehouse.version,
+      },
+      after: {
+        name: resultValue.name,
+        code: resultValue.code,
+        version: resultValue.version,
+      },
+    });
+    return resultValue;
+  });
 }
 
-export async function archiveWarehouse(tenantId, warehouseId) {
-  return prisma.$transaction(async (tx) => {
+export async function archiveWarehouse(tenantId, warehouseId, actorUserId) {
+  return serializableTransaction(async (tx) => {
     const warehouse = await tx.warehouse.findFirst({
       where: { id: warehouseId, tenantId, ...active },
       include: { stockLevels: true },
@@ -109,8 +149,17 @@ export async function archiveWarehouse(tenantId, warehouseId) {
     if (stock > 0)
       throw conflict("Warehouse still contains stock", "WAREHOUSE_HAS_STOCK");
     await tx.warehouse.update({
-      where: { id: warehouseId },
+      where: { id_tenantId: { id: warehouseId, tenantId } },
       data: { archivedAt: new Date(), version: { increment: 1 } },
+    });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId,
+      action: "ARCHIVE",
+      resourceType: "Warehouse",
+      resourceId: warehouseId,
+      before: { archivedAt: null },
+      after: { archivedAt: "set" },
     });
   });
 }
@@ -126,17 +175,27 @@ async function requireActingUser(database, tenantId, actor) {
   return membership.userId;
 }
 
-async function requireOwnedVariant(database, tenantId, variantId) {
+async function requireOwnedVariant(
+  database,
+  tenantId,
+  variantId,
+  includeArchived = false,
+) {
   const variant = await database.productVariant.findFirst({
-    where: { id: variantId, tenantId, ...active },
+    where: { id: variantId, tenantId, ...(includeArchived ? {} : active) },
     select: { id: true },
   });
   if (!variant) resourceNotFound("Variant");
 }
 
-async function requireOwnedWarehouse(database, tenantId, warehouseId) {
+async function requireOwnedWarehouse(
+  database,
+  tenantId,
+  warehouseId,
+  includeArchived = false,
+) {
   const warehouse = await database.warehouse.findFirst({
-    where: { id: warehouseId, tenantId, ...active },
+    where: { id: warehouseId, tenantId, ...(includeArchived ? {} : active) },
     select: { id: true },
   });
   if (!warehouse) resourceNotFound("Warehouse");
@@ -156,7 +215,7 @@ function rejectedAdjustment(delta) {
 }
 
 export async function adjustInventory(tenantId, input, actor) {
-  return prisma.$transaction(async (tx) => {
+  return serializableTransaction(async (tx) => {
     const key = input.idempotencyKey;
     if (key) {
       const previous = await tx.inventoryAdjustment.findFirst({
@@ -230,7 +289,7 @@ function transferCondition(source, quantity) {
 export async function transferInventory(tenantId, input, actor) {
   if (input.sourceWarehouseId === input.targetWarehouseId)
     throw new HttpError(400, "Source and target warehouses must differ");
-  return prisma.$transaction(async (tx) => {
+  return serializableTransaction(async (tx) => {
     const key = input.idempotencyKey;
     if (key) {
       const previous = await tx.stockTransfer.findFirst({
@@ -359,6 +418,9 @@ function paginationWhere(filters) {
 
 export async function listInventory(tenantId, filters) {
   await requireOwnedVariant(prisma, tenantId, filters.variantId);
+  if (filters.warehouseId) {
+    await requireOwnedWarehouse(prisma, tenantId, filters.warehouseId);
+  }
   const where = paginationWhere({ ...filters, tenantId });
   const [items, total] = await prisma.$transaction([
     prisma.stockLevel.findMany({
@@ -391,7 +453,10 @@ export async function listInventorySummary(tenantId, filters) {
 }
 
 export async function listInventoryAdjustments(tenantId, filters) {
-  await requireOwnedVariant(prisma, tenantId, filters.variantId);
+  await requireOwnedVariant(prisma, tenantId, filters.variantId, true);
+  if (filters.warehouseId) {
+    await requireOwnedWarehouse(prisma, tenantId, filters.warehouseId, true);
+  }
   const where = paginationWhere({ ...filters, tenantId });
   const [items, total] = await prisma.$transaction([
     prisma.inventoryAdjustment.findMany({
@@ -417,6 +482,9 @@ export async function getInventoryAdjustment(tenantId, adjustmentId) {
 }
 
 export async function listTransfers(tenantId, filters) {
+  if (filters.variantId) {
+    await requireOwnedVariant(prisma, tenantId, filters.variantId, true);
+  }
   const where = {
     tenantId,
     ...(filters.variantId ? { variantId: filters.variantId } : {}),

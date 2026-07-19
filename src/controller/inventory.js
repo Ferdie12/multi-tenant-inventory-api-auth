@@ -39,7 +39,7 @@ export async function createWarehouseController(req, res) {
   return sendSuccess(res, {
     status: 201,
     message: "Warehouse created successfully",
-    data: await createWarehouse(req.tenantId, data),
+    data: await createWarehouse(req.tenantId, data, req.userId),
   });
 }
 
@@ -66,13 +66,13 @@ export async function updateWarehouseController(req, res) {
   const input = validate(warehouseUpdateInput, req.body);
   return sendSuccess(res, {
     message: "Warehouse updated successfully",
-    data: await updateWarehouse(req.tenantId, warehouseId, input),
+    data: await updateWarehouse(req.tenantId, warehouseId, input, req.userId),
   });
 }
 
 export async function archiveWarehouseController(req, res) {
   const { warehouseId } = validate(warehouseParams, req.params);
-  await archiveWarehouse(req.tenantId, warehouseId);
+  await archiveWarehouse(req.tenantId, warehouseId, req.userId);
   return res.status(204).send();
 }
 

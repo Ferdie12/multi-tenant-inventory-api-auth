@@ -9,7 +9,7 @@ import { createRateLimiter } from "../middleware/rate-limit.js";
 import { authRouter } from "../routes/auth.js";
 import { assertAuthConfiguration } from "../security/access-token.js";
 import { memberRouter } from "../routes/member.js";
-import { openApiDocument, swaggerHtml } from "../openapi.js";
+import { documentationRouter } from "../routes/documentation.js";
 
 export function createApp() {
   assertAuthConfiguration();
@@ -25,8 +25,7 @@ export function createApp() {
       data: { service: "multi-tenant-inventory" },
     }),
   );
-  app.get("/openapi.json", (_req, res) => res.json(openApiDocument));
-  app.get("/docs", (_req, res) => res.type("html").send(swaggerHtml));
+  app.use(documentationRouter);
   app.use(authRouter);
   app.use(memberRouter);
   app.use(catalogRouter);

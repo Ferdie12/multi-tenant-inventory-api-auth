@@ -2,6 +2,8 @@ import { prisma } from "../application/database.js";
 import { HttpError } from "../error/response-error.js";
 import { buildPagination } from "../validation/common.js";
 import { validateVariantAttributes } from "../validation/variant.js";
+import { serializableTransaction } from "../application/transaction.js";
+import { writeAudit } from "./audit.js";
 
 const activeProduct = { archivedAt: null };
 const activeVariant = { archivedAt: null };
@@ -14,8 +16,19 @@ function requireVersion(version) {
   return version === undefined ? {} : { version };
 }
 
-export async function createProduct(tenantId, data) {
-  return prisma.product.create({ data: { ...data, tenantId } });
+export async function createProduct(tenantId, data, actorUserId) {
+  return serializableTransaction(async (tx) => {
+    const product = await tx.product.create({ data: { ...data, tenantId } });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId,
+      action: "CREATE",
+      resourceType: "Product",
+      resourceId: product.id,
+      after: { name: product.name, sku: product.sku },
+    });
+    return product;
+  });
 }
 
 export async function listProducts(tenantId, { page, limit }) {
@@ -43,8 +56,8 @@ export async function getProduct(tenantId, productId) {
   return product;
 }
 
-export async function updateProduct(tenantId, productId, input) {
-  return prisma.$transaction(async (tx) => {
+export async function updateProduct(tenantId, productId, input, actorUserId) {
+  return serializableTransaction(async (tx) => {
     const product = await tx.product.findFirst({
       where: { id: productId, tenantId, ...activeProduct },
       include: { variants: { where: activeVariant } },
@@ -86,15 +99,29 @@ export async function updateProduct(tenantId, productId, input) {
         "Product was modified by another request",
         "CONCURRENT_MODIFICATION",
       );
-    return tx.product.findUnique({
-      where: { id: productId },
+    const result = await tx.product.findUnique({
+      where: { id_tenantId: { id: productId, tenantId } },
       include: { variants: { where: activeVariant } },
     });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId,
+      action: "UPDATE",
+      resourceType: "Product",
+      resourceId: productId,
+      before: {
+        name: product.name,
+        sku: product.sku,
+        version: product.version,
+      },
+      after: { name: result.name, sku: result.sku, version: result.version },
+    });
+    return result;
   });
 }
 
-export async function archiveProduct(tenantId, productId) {
-  return prisma.$transaction(async (tx) => {
+export async function archiveProduct(tenantId, productId, actorUserId) {
+  return serializableTransaction(async (tx) => {
     const product = await tx.product.findFirst({
       where: { id: productId, tenantId, ...activeProduct },
       include: {
@@ -115,23 +142,43 @@ export async function archiveProduct(tenantId, productId) {
       data: { archivedAt: new Date(), version: { increment: 1 } },
     });
     await tx.product.update({
-      where: { id: productId },
+      where: { id_tenantId: { id: productId, tenantId } },
       data: { archivedAt: new Date(), version: { increment: 1 } },
+    });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId,
+      action: "ARCHIVE",
+      resourceType: "Product",
+      resourceId: productId,
+      before: { archivedAt: null },
+      after: { archivedAt: "set" },
     });
   });
 }
 
-export async function createVariant(tenantId, productId, input) {
-  const product = await prisma.product.findFirst({
-    where: { id: productId, tenantId, ...activeProduct },
-  });
-  if (!product) throw new HttpError(404, "Product not found");
-  const attributes = validateVariantAttributes(
-    product.variantSchema,
-    input.attributes,
-  );
-  return prisma.productVariant.create({
-    data: { tenantId, productId: product.id, sku: input.sku, attributes },
+export async function createVariant(tenantId, productId, input, actorUserId) {
+  return serializableTransaction(async (tx) => {
+    const product = await tx.product.findFirst({
+      where: { id: productId, tenantId, ...activeProduct },
+    });
+    if (!product) throw new HttpError(404, "Product not found");
+    const attributes = validateVariantAttributes(
+      product.variantSchema,
+      input.attributes,
+    );
+    const variant = await tx.productVariant.create({
+      data: { tenantId, productId: product.id, sku: input.sku, attributes },
+    });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId,
+      action: "CREATE",
+      resourceType: "ProductVariant",
+      resourceId: variant.id,
+      after: { productId, sku: variant.sku },
+    });
+    return variant;
   });
 }
 
@@ -160,8 +207,14 @@ export async function getVariant(tenantId, productId, variantId) {
   return variant;
 }
 
-export async function updateVariant(tenantId, productId, variantId, input) {
-  return prisma.$transaction(async (tx) => {
+export async function updateVariant(
+  tenantId,
+  productId,
+  variantId,
+  input,
+  actorUserId,
+) {
+  return serializableTransaction(async (tx) => {
     const product = await tx.product.findFirst({
       where: { id: productId, tenantId, ...activeProduct },
     });
@@ -174,7 +227,7 @@ export async function updateVariant(tenantId, productId, variantId, input) {
       input.attributes === undefined
         ? variant.attributes
         : validateVariantAttributes(product.variantSchema, input.attributes);
-    const result = await tx.productVariant.updateMany({
+    const updateResult = await tx.productVariant.updateMany({
       where: {
         id: variantId,
         productId,
@@ -188,17 +241,42 @@ export async function updateVariant(tenantId, productId, variantId, input) {
         version: { increment: 1 },
       },
     });
-    if (result.count !== 1)
+    if (updateResult.count !== 1)
       throw conflict(
         "Variant was modified by another request",
         "CONCURRENT_MODIFICATION",
       );
-    return tx.productVariant.findUnique({ where: { id: variantId } });
+    const result = await tx.productVariant.findUnique({
+      where: { id_tenantId: { id: variantId, tenantId } },
+    });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId,
+      action: "UPDATE",
+      resourceType: "ProductVariant",
+      resourceId: variantId,
+      before: {
+        sku: variant.sku,
+        attributes: variant.attributes,
+        version: variant.version,
+      },
+      after: {
+        sku: result.sku,
+        attributes: result.attributes,
+        version: result.version,
+      },
+    });
+    return result;
   });
 }
 
-export async function archiveVariant(tenantId, productId, variantId) {
-  return prisma.$transaction(async (tx) => {
+export async function archiveVariant(
+  tenantId,
+  productId,
+  variantId,
+  actorUserId,
+) {
+  return serializableTransaction(async (tx) => {
     await requireProductInTransaction(tx, tenantId, productId);
     const variant = await tx.productVariant.findFirst({
       where: { id: variantId, productId, tenantId, ...activeVariant },
@@ -212,8 +290,17 @@ export async function archiveVariant(tenantId, productId, variantId) {
     if (stock > 0)
       throw conflict("Variant still contains stock", "VARIANT_HAS_STOCK");
     await tx.productVariant.update({
-      where: { id: variantId },
+      where: { id_tenantId: { id: variantId, tenantId } },
       data: { archivedAt: new Date(), version: { increment: 1 } },
+    });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId,
+      action: "ARCHIVE",
+      resourceType: "ProductVariant",
+      resourceId: variantId,
+      before: { archivedAt: null },
+      after: { archivedAt: "set" },
     });
   });
 }

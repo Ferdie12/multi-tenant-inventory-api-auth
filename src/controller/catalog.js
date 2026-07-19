@@ -27,7 +27,7 @@ export async function createProductController(req, res) {
   return sendSuccess(res, {
     status: 201,
     message: "Product created successfully",
-    data: await createProduct(req.tenantId, data),
+    data: await createProduct(req.tenantId, data, req.userId),
   });
 }
 
@@ -54,13 +54,13 @@ export async function updateProductController(req, res) {
   const input = validate(productUpdateInput, req.body);
   return sendSuccess(res, {
     message: "Product updated successfully",
-    data: await updateProduct(req.tenantId, productId, input),
+    data: await updateProduct(req.tenantId, productId, input, req.userId),
   });
 }
 
 export async function archiveProductController(req, res) {
   const { productId } = validate(productParams, req.params);
-  await archiveProduct(req.tenantId, productId);
+  await archiveProduct(req.tenantId, productId, req.userId);
   return res.status(204).send();
 }
 
@@ -70,7 +70,7 @@ export async function createVariantController(req, res) {
   return sendSuccess(res, {
     status: 201,
     message: "Variant created successfully",
-    data: await createVariant(req.tenantId, productId, input),
+    data: await createVariant(req.tenantId, productId, input, req.userId),
   });
 }
 
@@ -95,12 +95,18 @@ export async function updateVariantController(req, res) {
   const input = validate(variantUpdateInput, req.body);
   return sendSuccess(res, {
     message: "Variant updated successfully",
-    data: await updateVariant(req.tenantId, productId, variantId, input),
+    data: await updateVariant(
+      req.tenantId,
+      productId,
+      variantId,
+      input,
+      req.userId,
+    ),
   });
 }
 
 export async function archiveVariantController(req, res) {
   const { productId, variantId } = validate(variantParams, req.params);
-  await archiveVariant(req.tenantId, productId, variantId);
+  await archiveVariant(req.tenantId, productId, variantId, req.userId);
   return res.status(204).send();
 }
