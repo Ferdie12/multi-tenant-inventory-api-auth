@@ -1,5 +1,8 @@
 import Joi from "joi";
 
+export type RegisterInput = { tenantName: string; name: string; email: string; password: string };
+export type LoginInput = { email: string; password: string };
+
 const email = Joi.string().trim().lowercase().email().max(254).required();
 const password = Joi.string().min(12).max(128).required();
 

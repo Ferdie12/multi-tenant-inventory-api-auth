@@ -3,23 +3,41 @@ import { HttpError } from "../error/response-error.js";
 import { buildPagination } from "../validation/common.js";
 import { serializableTransaction } from "../application/transaction.js";
 import { writeAudit } from "./audit.js";
+import type { Prisma } from "@prisma/client";
+import type {
+  AdjustmentInput,
+  InventoryQuery,
+  TransferInput,
+  TransferQuery,
+  WarehouseInput,
+  WarehouseUpdateInput,
+} from "../validation/inventory.js";
 
 const MAX_STOCK_QUANTITY = 2147483647;
 const active = { archivedAt: null };
 
-function conflict(message, code) {
+type Actor = { userId: string; membershipId: string } | undefined;
+type AdjustmentCommand = AdjustmentInput & { idempotencyKey?: string };
+type TransferCommand = TransferInput & { idempotencyKey?: string };
+type Database = typeof prisma | Prisma.TransactionClient;
+
+function conflict(message: string, code?: string): HttpError {
   return new HttpError(409, message, undefined, code);
 }
 
-function versionWhere(version) {
+function versionWhere(version?: number): { version?: number } {
   return version === undefined ? {} : { version };
 }
 
-function resourceNotFound(name) {
+function resourceNotFound(name: string): never {
   throw new HttpError(404, `${name} not found`);
 }
 
-export async function createWarehouse(tenantId, data, actorUserId) {
+export async function createWarehouse(
+  tenantId: string,
+  data: WarehouseInput,
+  actorUserId: string,
+) {
   return serializableTransaction(async (tx) => {
     const warehouse = await tx.warehouse.create({
       data: { ...data, tenantId },
@@ -36,7 +54,7 @@ export async function createWarehouse(tenantId, data, actorUserId) {
   });
 }
 
-export async function listWarehouses(tenantId, { page, limit }) {
+export async function listWarehouses(tenantId: string, { page, limit }: { page: number; limit: number }) {
   const where = { tenantId, ...active };
   const [items, total] = await prisma.$transaction([
     prisma.warehouse.findMany({
@@ -50,7 +68,7 @@ export async function listWarehouses(tenantId, { page, limit }) {
   return { items, pagination: buildPagination(page, limit, total) };
 }
 
-export async function getWarehouse(tenantId, warehouseId) {
+export async function getWarehouse(tenantId: string, warehouseId: string) {
   const warehouse = await prisma.warehouse.findFirst({
     where: { id: warehouseId, tenantId, ...active },
   });
@@ -59,10 +77,10 @@ export async function getWarehouse(tenantId, warehouseId) {
 }
 
 export async function updateWarehouse(
-  tenantId,
-  warehouseId,
-  input,
-  actorUserId,
+  tenantId: string,
+  warehouseId: string,
+  input: WarehouseUpdateInput,
+  actorUserId: string,
 ) {
   return serializableTransaction(async (tx) => {
     const warehouse = await tx.warehouse.findFirst({
@@ -79,8 +97,8 @@ export async function updateWarehouse(
       },
     });
     if (!warehouse) resourceNotFound("Warehouse");
-    const hasHistory = Object.values(warehouse._count).some(
-      (count) => count > 0,
+    const hasHistory = Object.values(warehouse._count as Record<string, number>).some(
+      (count: number) => count > 0,
     );
     if (
       input.code !== undefined &&
@@ -114,6 +132,7 @@ export async function updateWarehouse(
     const resultValue = await tx.warehouse.findUnique({
       where: { id_tenantId: { id: warehouseId, tenantId } },
     });
+    if (!resultValue) resourceNotFound("Warehouse");
     await writeAudit(tx, {
       tenantId,
       actorUserId,
@@ -135,7 +154,7 @@ export async function updateWarehouse(
   });
 }
 
-export async function archiveWarehouse(tenantId, warehouseId, actorUserId) {
+export async function archiveWarehouse(tenantId: string, warehouseId: string, actorUserId: string) {
   return serializableTransaction(async (tx) => {
     const warehouse = await tx.warehouse.findFirst({
       where: { id: warehouseId, tenantId, ...active },
@@ -164,7 +183,7 @@ export async function archiveWarehouse(tenantId, warehouseId, actorUserId) {
   });
 }
 
-async function requireActingUser(database, tenantId, actor) {
+async function requireActingUser(database: Database, tenantId: string, actor: Actor) {
   if (!actor) return null;
   const membership = await database.tenantMembership.findFirst({
     where: { id: actor.membershipId, userId: actor.userId, tenantId },
@@ -176,9 +195,9 @@ async function requireActingUser(database, tenantId, actor) {
 }
 
 async function requireOwnedVariant(
-  database,
-  tenantId,
-  variantId,
+  database: Database,
+  tenantId: string,
+  variantId: string,
   includeArchived = false,
 ) {
   const variant = await database.productVariant.findFirst({
@@ -189,9 +208,9 @@ async function requireOwnedVariant(
 }
 
 async function requireOwnedWarehouse(
-  database,
-  tenantId,
-  warehouseId,
+  database: Database,
+  tenantId: string,
+  warehouseId: string,
   includeArchived = false,
 ) {
   const warehouse = await database.warehouse.findFirst({
@@ -201,20 +220,20 @@ async function requireOwnedWarehouse(
   if (!warehouse) resourceNotFound("Warehouse");
 }
 
-function allowedCurrentQuantity(delta) {
+function allowedCurrentQuantity(delta: number) {
   return delta < 0
     ? { gte: Math.abs(delta) }
     : { lte: MAX_STOCK_QUANTITY - delta };
 }
 
-function rejectedAdjustment(delta) {
+function rejectedAdjustment(delta: number): HttpError {
   return conflict(
     delta < 0 ? "Insufficient stock" : "Stock limit exceeded",
     delta < 0 ? "INSUFFICIENT_STOCK" : "STOCK_LIMIT_EXCEEDED",
   );
 }
 
-export async function adjustInventory(tenantId, input, actor) {
+export async function adjustInventory(tenantId: string, input: AdjustmentCommand, actor: Actor) {
   return serializableTransaction(async (tx) => {
     const key = input.idempotencyKey;
     if (key) {
@@ -268,6 +287,7 @@ export async function adjustInventory(tenantId, input, actor) {
     const stockLevel = await tx.stockLevel.findUnique({
       where: { tenantId_variantId_warehouseId: stockKey },
     });
+    if (!stockLevel) resourceNotFound("Stock level");
     const adjustment = await tx.inventoryAdjustment.create({
       data: {
         ...stockKey,
@@ -282,11 +302,11 @@ export async function adjustInventory(tenantId, input, actor) {
   });
 }
 
-function transferCondition(source, quantity) {
+function transferCondition(source: boolean, quantity: number) {
   return source ? { gte: quantity } : { lte: MAX_STOCK_QUANTITY - quantity };
 }
 
-export async function transferInventory(tenantId, input, actor) {
+export async function transferInventory(tenantId: string, input: TransferCommand, actor: Actor) {
   if (input.sourceWarehouseId === input.targetWarehouseId)
     throw new HttpError(400, "Source and target warehouses must differ");
   return serializableTransaction(async (tx) => {
@@ -384,6 +404,7 @@ export async function transferInventory(tenantId, input, actor) {
     const targetStock = await tx.stockLevel.findUnique({
       where: { tenantId_variantId_warehouseId: targetKey },
     });
+    if (!sourceStock || !targetStock) resourceNotFound("Stock level");
     const transfer = await tx.stockTransfer.create({
       data: {
         tenantId,
@@ -420,7 +441,7 @@ export async function transferInventory(tenantId, input, actor) {
   });
 }
 
-function paginationWhere(filters) {
+function paginationWhere(filters: { tenantId: string; variantId: string; warehouseId?: string }) {
   return {
     tenantId: filters.tenantId,
     variantId: filters.variantId,
@@ -428,7 +449,7 @@ function paginationWhere(filters) {
   };
 }
 
-export async function listInventory(tenantId, filters) {
+export async function listInventory(tenantId: string, filters: InventoryQuery) {
   await requireOwnedVariant(prisma, tenantId, filters.variantId);
   if (filters.warehouseId) {
     await requireOwnedWarehouse(prisma, tenantId, filters.warehouseId);
@@ -450,7 +471,7 @@ export async function listInventory(tenantId, filters) {
   };
 }
 
-export async function listInventorySummary(tenantId, filters) {
+export async function listInventorySummary(tenantId: string, filters: InventoryQuery) {
   const result = await listInventory(tenantId, filters);
   const total = await prisma.stockLevel.aggregate({
     where: paginationWhere({ ...filters, tenantId }),
@@ -464,7 +485,7 @@ export async function listInventorySummary(tenantId, filters) {
   };
 }
 
-export async function listInventoryAdjustments(tenantId, filters) {
+export async function listInventoryAdjustments(tenantId: string, filters: InventoryQuery) {
   await requireOwnedVariant(prisma, tenantId, filters.variantId, true);
   if (filters.warehouseId) {
     await requireOwnedWarehouse(prisma, tenantId, filters.warehouseId, true);
@@ -485,7 +506,7 @@ export async function listInventoryAdjustments(tenantId, filters) {
   };
 }
 
-export async function getInventoryAdjustment(tenantId, adjustmentId) {
+export async function getInventoryAdjustment(tenantId: string, adjustmentId: string) {
   const adjustment = await prisma.inventoryAdjustment.findFirst({
     where: { id: adjustmentId, tenantId },
   });
@@ -493,7 +514,7 @@ export async function getInventoryAdjustment(tenantId, adjustmentId) {
   return adjustment;
 }
 
-export async function listTransfers(tenantId, filters) {
+export async function listTransfers(tenantId: string, filters: TransferQuery) {
   if (filters.variantId) {
     await requireOwnedVariant(prisma, tenantId, filters.variantId, true);
   }
@@ -516,7 +537,7 @@ export async function listTransfers(tenantId, filters) {
   };
 }
 
-export async function getTransfer(tenantId, transferId) {
+export async function getTransfer(tenantId: string, transferId: string) {
   const transfer = await prisma.stockTransfer.findFirst({
     where: { id: transferId, tenantId },
   });

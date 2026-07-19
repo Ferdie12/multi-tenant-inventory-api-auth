@@ -1,5 +1,5 @@
 const secured = { security: [{ bearerAuth: [] }] };
-const response = (description) => ({ description });
+const response = (description: string) => ({ description });
 
 const paths = {
   "/health": {

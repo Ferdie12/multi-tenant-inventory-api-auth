@@ -2,6 +2,16 @@ import Joi from "joi";
 
 import { paginationInput } from "./common.js";
 
+export type WarehouseInput = { name: string; code: string };
+export type WarehouseUpdateInput = { name?: string; code?: string; version: number };
+export type WarehouseParams = { warehouseId: string };
+export type AdjustmentInput = { variantId: string; warehouseId: string; delta: number; reason?: string | null };
+export type TransferInput = { variantId: string; sourceWarehouseId: string; targetWarehouseId: string; quantity: number; reason?: string | null };
+export type InventoryQuery = { page: number; limit: number; variantId: string; warehouseId?: string };
+export type TransferQuery = { page: number; limit: number; variantId?: string };
+export type AdjustmentParams = { adjustmentId: string };
+export type TransferParams = { transferId: string };
+
 export const idempotencyKeyInput = Joi.string()
   .trim()
   .min(1)

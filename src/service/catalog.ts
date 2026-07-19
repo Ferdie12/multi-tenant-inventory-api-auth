@@ -4,21 +4,36 @@ import { buildPagination } from "../validation/common.js";
 import { validateVariantAttributes } from "../validation/variant.js";
 import { serializableTransaction } from "../application/transaction.js";
 import { writeAudit } from "./audit.js";
+import type { Prisma } from "@prisma/client";
+import type {
+  ProductInput,
+  ProductQuery,
+  ProductUpdateInput,
+  VariantInput,
+  VariantUpdateInput,
+} from "../validation/catalog.js";
+import type { VariantSchema } from "../types/domain.js";
 
 const activeProduct = { archivedAt: null };
 const activeVariant = { archivedAt: null };
 
-function conflict(message, code) {
+function conflict(message: string, code?: string): HttpError {
   return new HttpError(409, message, undefined, code);
 }
 
-function requireVersion(version) {
+function requireVersion(version?: number): { version?: number } {
   return version === undefined ? {} : { version };
 }
 
-export async function createProduct(tenantId, data, actorUserId) {
+export async function createProduct(
+  tenantId: string,
+  data: ProductInput,
+  actorUserId: string,
+) {
   return serializableTransaction(async (tx) => {
-    const product = await tx.product.create({ data: { ...data, tenantId } });
+    const product = await tx.product.create({
+      data: { ...data, tenantId, variantSchema: data.variantSchema as Prisma.InputJsonValue },
+    });
     await writeAudit(tx, {
       tenantId,
       actorUserId,
@@ -31,7 +46,7 @@ export async function createProduct(tenantId, data, actorUserId) {
   });
 }
 
-export async function listProducts(tenantId, { page, limit }) {
+export async function listProducts(tenantId: string, { page, limit }: ProductQuery) {
   const where = { tenantId, ...activeProduct };
   const skip = (page - 1) * limit;
   const [items, total] = await prisma.$transaction([
@@ -47,7 +62,7 @@ export async function listProducts(tenantId, { page, limit }) {
   return { items, pagination: buildPagination(page, limit, total) };
 }
 
-export async function getProduct(tenantId, productId) {
+export async function getProduct(tenantId: string, productId: string) {
   const product = await prisma.product.findFirst({
     where: { id: productId, tenantId, ...activeProduct },
     include: { variants: { where: activeVariant } },
@@ -56,7 +71,12 @@ export async function getProduct(tenantId, productId) {
   return product;
 }
 
-export async function updateProduct(tenantId, productId, input, actorUserId) {
+export async function updateProduct(
+  tenantId: string,
+  productId: string,
+  input: ProductUpdateInput,
+  actorUserId: string,
+) {
   return serializableTransaction(async (tx) => {
     const product = await tx.product.findFirst({
       where: { id: productId, tenantId, ...activeProduct },
@@ -64,11 +84,11 @@ export async function updateProduct(tenantId, productId, input, actorUserId) {
     });
     if (!product) throw new HttpError(404, "Product not found");
 
-    const nextSchema = input.variantSchema ?? product.variantSchema;
+    const nextSchema = (input.variantSchema ?? product.variantSchema) as VariantSchema;
     if (input.variantSchema) {
       for (const variant of product.variants) {
         try {
-          validateVariantAttributes(nextSchema, variant.attributes);
+          validateVariantAttributes(nextSchema, variant.attributes as Record<string, unknown>);
         } catch (error) {
           throw conflict(
             "Product schema is incompatible with existing variants",
@@ -90,7 +110,7 @@ export async function updateProduct(tenantId, productId, input, actorUserId) {
         ...(input.sku === undefined ? {} : { sku: input.sku }),
         ...(input.variantSchema === undefined
           ? {}
-          : { variantSchema: input.variantSchema }),
+          : { variantSchema: input.variantSchema as Prisma.InputJsonValue }),
         version: { increment: 1 },
       },
     });
@@ -103,6 +123,7 @@ export async function updateProduct(tenantId, productId, input, actorUserId) {
       where: { id_tenantId: { id: productId, tenantId } },
       include: { variants: { where: activeVariant } },
     });
+    if (!result) throw new HttpError(404, "Product not found");
     await writeAudit(tx, {
       tenantId,
       actorUserId,
@@ -120,7 +141,7 @@ export async function updateProduct(tenantId, productId, input, actorUserId) {
   });
 }
 
-export async function archiveProduct(tenantId, productId, actorUserId) {
+export async function archiveProduct(tenantId: string, productId: string, actorUserId: string) {
   return serializableTransaction(async (tx) => {
     const product = await tx.product.findFirst({
       where: { id: productId, tenantId, ...activeProduct },
@@ -157,18 +178,23 @@ export async function archiveProduct(tenantId, productId, actorUserId) {
   });
 }
 
-export async function createVariant(tenantId, productId, input, actorUserId) {
+export async function createVariant(
+  tenantId: string,
+  productId: string,
+  input: VariantInput,
+  actorUserId: string,
+) {
   return serializableTransaction(async (tx) => {
     const product = await tx.product.findFirst({
       where: { id: productId, tenantId, ...activeProduct },
     });
     if (!product) throw new HttpError(404, "Product not found");
     const attributes = validateVariantAttributes(
-      product.variantSchema,
+      product.variantSchema as VariantSchema,
       input.attributes,
     );
     const variant = await tx.productVariant.create({
-      data: { tenantId, productId: product.id, sku: input.sku, attributes },
+      data: { tenantId, productId: product.id, sku: input.sku, attributes: attributes as Prisma.InputJsonValue },
     });
     await writeAudit(tx, {
       tenantId,
@@ -182,7 +208,7 @@ export async function createVariant(tenantId, productId, input, actorUserId) {
   });
 }
 
-async function requireProduct(tenantId, productId) {
+async function requireProduct(tenantId: string, productId: string) {
   const product = await prisma.product.findFirst({
     where: { id: productId, tenantId, ...activeProduct },
   });
@@ -190,7 +216,7 @@ async function requireProduct(tenantId, productId) {
   return product;
 }
 
-export async function listVariants(tenantId, productId) {
+export async function listVariants(tenantId: string, productId: string) {
   await requireProduct(tenantId, productId);
   return prisma.productVariant.findMany({
     where: { tenantId, productId, ...activeVariant },
@@ -198,7 +224,7 @@ export async function listVariants(tenantId, productId) {
   });
 }
 
-export async function getVariant(tenantId, productId, variantId) {
+export async function getVariant(tenantId: string, productId: string, variantId: string) {
   await requireProduct(tenantId, productId);
   const variant = await prisma.productVariant.findFirst({
     where: { id: variantId, productId, tenantId, ...activeVariant },
@@ -208,11 +234,11 @@ export async function getVariant(tenantId, productId, variantId) {
 }
 
 export async function updateVariant(
-  tenantId,
-  productId,
-  variantId,
-  input,
-  actorUserId,
+  tenantId: string,
+  productId: string,
+  variantId: string,
+  input: VariantUpdateInput,
+  actorUserId: string,
 ) {
   return serializableTransaction(async (tx) => {
     const product = await tx.product.findFirst({
@@ -226,7 +252,7 @@ export async function updateVariant(
     const attributes =
       input.attributes === undefined
         ? variant.attributes
-        : validateVariantAttributes(product.variantSchema, input.attributes);
+        : validateVariantAttributes(product.variantSchema as VariantSchema, input.attributes);
     const updateResult = await tx.productVariant.updateMany({
       where: {
         id: variantId,
@@ -237,7 +263,7 @@ export async function updateVariant(
       },
       data: {
         ...(input.sku === undefined ? {} : { sku: input.sku }),
-        attributes,
+        attributes: attributes as Prisma.InputJsonValue,
         version: { increment: 1 },
       },
     });
@@ -249,6 +275,7 @@ export async function updateVariant(
     const result = await tx.productVariant.findUnique({
       where: { id_tenantId: { id: variantId, tenantId } },
     });
+    if (!result) throw new HttpError(404, "Variant not found");
     await writeAudit(tx, {
       tenantId,
       actorUserId,
@@ -271,10 +298,10 @@ export async function updateVariant(
 }
 
 export async function archiveVariant(
-  tenantId,
-  productId,
-  variantId,
-  actorUserId,
+  tenantId: string,
+  productId: string,
+  variantId: string,
+  actorUserId: string,
 ) {
   return serializableTransaction(async (tx) => {
     await requireProductInTransaction(tx, tenantId, productId);
@@ -305,7 +332,11 @@ export async function archiveVariant(
   });
 }
 
-async function requireProductInTransaction(tx, tenantId, productId) {
+async function requireProductInTransaction(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  productId: string,
+) {
   const product = await tx.product.findFirst({
     where: { id: productId, tenantId, ...activeProduct },
     select: { id: true },

@@ -12,9 +12,11 @@ import {
   removeMember,
   updateMember,
 } from "../service/member.js";
+import type { CreateMemberInput, MemberParams, MemberQuery, UpdateMemberInput } from "../validation/member.js";
+import type { Request, Response } from "express";
 
-export async function listMembersController(req, res) {
-  const pagination = validate(memberQuery, req.query);
+export async function listMembersController(req: Request, res: Response) {
+  const pagination = validate<MemberQuery>(memberQuery, req.query);
   const result = await listMembers(req.tenantId, pagination);
   return sendSuccess(res, {
     message: "Members retrieved successfully",
@@ -23,8 +25,8 @@ export async function listMembersController(req, res) {
   });
 }
 
-export async function createMemberController(req, res) {
-  const input = validate(createMemberInput, req.body);
+export async function createMemberController(req: Request, res: Response) {
+  const input = validate<CreateMemberInput>(createMemberInput, req.body);
   return sendSuccess(res, {
     status: 201,
     message: "Member created successfully",
@@ -32,17 +34,17 @@ export async function createMemberController(req, res) {
   });
 }
 
-export async function updateMemberController(req, res) {
-  const { membershipId } = validate(memberParams, req.params);
-  const input = validate(updateMemberInput, req.body);
+export async function updateMemberController(req: Request, res: Response) {
+  const { membershipId } = validate<MemberParams>(memberParams, req.params);
+  const input = validate<UpdateMemberInput>(updateMemberInput, req.body);
   return sendSuccess(res, {
     message: "Member updated successfully",
     data: await updateMember(req.tenantId, membershipId, input, req.userId),
   });
 }
 
-export async function removeMemberController(req, res) {
-  const { membershipId } = validate(memberParams, req.params);
+export async function removeMemberController(req: Request, res: Response) {
+  const { membershipId } = validate<MemberParams>(memberParams, req.params);
   await removeMember(
     req.tenantId,
     membershipId,

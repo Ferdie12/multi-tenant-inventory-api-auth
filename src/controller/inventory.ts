@@ -25,17 +25,27 @@ import {
   warehouseInput,
   warehouseParams,
   warehouseUpdateInput,
+  type AdjustmentInput,
+  type AdjustmentParams,
+  type InventoryQuery,
+  type TransferInput,
+  type TransferParams,
+  type TransferQuery,
+  type WarehouseInput,
+  type WarehouseParams,
+  type WarehouseUpdateInput,
 } from "../validation/inventory.js";
 import { sendSuccess } from "../response/api-response.js";
+import type { Request, Response } from "express";
 
-function requestActor(req) {
+function requestActor(req: Request) {
   return req.userId
     ? { userId: req.userId, membershipId: req.auth.membership.id }
     : undefined;
 }
 
-export async function createWarehouseController(req, res) {
-  const data = validate(warehouseInput, req.body);
+export async function createWarehouseController(req: Request, res: Response) {
+  const data = validate<WarehouseInput>(warehouseInput, req.body);
   return sendSuccess(res, {
     status: 201,
     message: "Warehouse created successfully",
@@ -43,8 +53,8 @@ export async function createWarehouseController(req, res) {
   });
 }
 
-export async function listWarehousesController(req, res) {
-  const pagination = validate(paginationInput, req.query);
+export async function listWarehousesController(req: Request, res: Response) {
+  const pagination = validate<{ page: number; limit: number }>(paginationInput, req.query);
   const result = await listWarehouses(req.tenantId, pagination);
   return sendSuccess(res, {
     message: "Warehouses retrieved successfully",
@@ -53,33 +63,33 @@ export async function listWarehousesController(req, res) {
   });
 }
 
-export async function getWarehouseController(req, res) {
-  const { warehouseId } = validate(warehouseParams, req.params);
+export async function getWarehouseController(req: Request, res: Response) {
+  const { warehouseId } = validate<WarehouseParams>(warehouseParams, req.params);
   return sendSuccess(res, {
     message: "Warehouse retrieved successfully",
     data: await getWarehouse(req.tenantId, warehouseId),
   });
 }
 
-export async function updateWarehouseController(req, res) {
-  const { warehouseId } = validate(warehouseParams, req.params);
-  const input = validate(warehouseUpdateInput, req.body);
+export async function updateWarehouseController(req: Request, res: Response) {
+  const { warehouseId } = validate<WarehouseParams>(warehouseParams, req.params);
+  const input = validate<WarehouseUpdateInput>(warehouseUpdateInput, req.body);
   return sendSuccess(res, {
     message: "Warehouse updated successfully",
     data: await updateWarehouse(req.tenantId, warehouseId, input, req.userId),
   });
 }
 
-export async function archiveWarehouseController(req, res) {
-  const { warehouseId } = validate(warehouseParams, req.params);
+export async function archiveWarehouseController(req: Request, res: Response) {
+  const { warehouseId } = validate<WarehouseParams>(warehouseParams, req.params);
   await archiveWarehouse(req.tenantId, warehouseId, req.userId);
   return res.status(204).send();
 }
 
-export async function createAdjustmentController(req, res) {
+export async function createAdjustmentController(req: Request, res: Response) {
   const input = {
-    ...validate(adjustmentInput, req.body),
-    idempotencyKey: validate(idempotencyKeyInput, req.get("Idempotency-Key")),
+    ...validate<AdjustmentInput>(adjustmentInput, req.body),
+    idempotencyKey: validate<string>(idempotencyKeyInput, req.get("Idempotency-Key")),
   };
   return sendSuccess(res, {
     status: 201,
@@ -88,10 +98,10 @@ export async function createAdjustmentController(req, res) {
   });
 }
 
-export async function createTransferController(req, res) {
+export async function createTransferController(req: Request, res: Response) {
   const input = {
-    ...validate(transferInput, req.body),
-    idempotencyKey: validate(idempotencyKeyInput, req.get("Idempotency-Key")),
+    ...validate<TransferInput>(transferInput, req.body),
+    idempotencyKey: validate<string>(idempotencyKeyInput, req.get("Idempotency-Key")),
   };
   return sendSuccess(res, {
     status: 201,
@@ -100,16 +110,16 @@ export async function createTransferController(req, res) {
   });
 }
 
-export async function getAdjustmentController(req, res) {
-  const { adjustmentId } = validate(adjustmentParams, req.params);
+export async function getAdjustmentController(req: Request, res: Response) {
+  const { adjustmentId } = validate<AdjustmentParams>(adjustmentParams, req.params);
   return sendSuccess(res, {
     message: "Inventory adjustment retrieved successfully",
     data: await getInventoryAdjustment(req.tenantId, adjustmentId),
   });
 }
 
-export async function listTransfersController(req, res) {
-  const filters = validate(transferQuery, req.query);
+export async function listTransfersController(req: Request, res: Response) {
+  const filters = validate<TransferQuery>(transferQuery, req.query);
   const result = await listTransfers(req.tenantId, filters);
   return sendSuccess(res, {
     message: "Stock transfers retrieved successfully",
@@ -118,16 +128,16 @@ export async function listTransfersController(req, res) {
   });
 }
 
-export async function getTransferController(req, res) {
-  const { transferId } = validate(transferParams, req.params);
+export async function getTransferController(req: Request, res: Response) {
+  const { transferId } = validate<TransferParams>(transferParams, req.params);
   return sendSuccess(res, {
     message: "Stock transfer retrieved successfully",
     data: await getTransfer(req.tenantId, transferId),
   });
 }
 
-export async function listAdjustmentsController(req, res) {
-  const filters = validate(inventoryQuery, req.query);
+export async function listAdjustmentsController(req: Request, res: Response) {
+  const filters = validate<InventoryQuery>(inventoryQuery, req.query);
   const result = await listInventoryAdjustments(req.tenantId, filters);
   return sendSuccess(res, {
     message: "Inventory adjustments retrieved successfully",
@@ -136,8 +146,8 @@ export async function listAdjustmentsController(req, res) {
   });
 }
 
-export async function listStockLevelsController(req, res) {
-  const filters = validate(inventoryQuery, req.query);
+export async function listStockLevelsController(req: Request, res: Response) {
+  const filters = validate<InventoryQuery>(inventoryQuery, req.query);
   const result = await listInventory(req.tenantId, filters);
   return sendSuccess(res, {
     message: "Stock levels retrieved successfully",
@@ -146,8 +156,8 @@ export async function listStockLevelsController(req, res) {
   });
 }
 
-export async function listStockSummaryController(req, res) {
-  const filters = validate(inventoryQuery, req.query);
+export async function listStockSummaryController(req: Request, res: Response) {
+  const filters = validate<InventoryQuery>(inventoryQuery, req.query);
   const result = await listInventorySummary(req.tenantId, filters);
   const { pagination, ...data } = result;
   return sendSuccess(res, {

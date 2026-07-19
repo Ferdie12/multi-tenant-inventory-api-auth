@@ -7,7 +7,7 @@ export const paginationInput = Joi.object({
   limit: Joi.number().integer().min(1).max(100).default(50)
 });
 
-export function buildPagination(page, limit, totalItems) {
+export function buildPagination(page: number, limit: number, totalItems: number) {
   const totalPages = Math.ceil(totalItems / limit);
   return {
     page,
@@ -19,13 +19,13 @@ export function buildPagination(page, limit, totalItems) {
   };
 }
 
-export function validate(schema, value) {
+export function validate<T = unknown>(schema: Joi.AnySchema, value: unknown): T {
   const result = schema.validate(value, { abortEarly: false });
   if (result.error) {
     throw new HttpError(
       400,
       "Request validation failed",
-      result.error.details.map((detail) => detail.message)
+      result.error.details.map((detail: Joi.ValidationErrorItem) => detail.message)
     );
   }
   return result.value;

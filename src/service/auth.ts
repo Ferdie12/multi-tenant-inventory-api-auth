@@ -3,8 +3,19 @@ import { HttpError } from "../error/response-error.js";
 import { createApiKey } from "../security/api-key.js";
 import { createAccessToken } from "../security/access-token.js";
 import { hashPassword, verifyPassword } from "../security/password.js";
+import type { TenantRole } from "@prisma/client";
+import type { LoginInput, RegisterInput } from "../validation/auth.js";
 
-function authResponse(user, membership) {
+type AuthUser = { id: string; name: string; email: string };
+type AuthMembership = {
+  id: string;
+  userId: string;
+  tenantId: string;
+  role: TenantRole;
+  tenant: { id: string; name: string; createdAt: Date };
+};
+
+function authResponse(user: AuthUser, membership: AuthMembership) {
   return {
     user: { id: user.id, name: user.name, email: user.email },
     tenant: membership.tenant,
@@ -20,7 +31,7 @@ function authResponse(user, membership) {
   };
 }
 
-export async function register(input) {
+export async function register(input: RegisterInput) {
   const passwordHash = await hashPassword(input.password);
   const apiKey = createApiKey();
   try {
@@ -40,15 +51,15 @@ export async function register(input) {
       return { user, membership };
     });
     return authResponse(result.user, result.membership);
-  } catch (error) {
-    if (error.code === "P2002") {
+  } catch (error: unknown) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
       throw new HttpError(409, "Email is already registered");
     }
     throw error;
   }
 }
 
-export async function login(input) {
+export async function login(input: LoginInput) {
   const user = await prisma.user.findUnique({
     where: { email: input.email }
   });

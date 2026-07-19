@@ -2,6 +2,15 @@ import Joi from "joi";
 
 import { variantSchemaInput } from "./variant.js";
 import { paginationInput } from "./common.js";
+import type { VariantSchema } from "../types/domain.js";
+
+export type ProductInput = { name: string; sku: string; variantSchema: VariantSchema };
+export type ProductUpdateInput = Partial<Omit<ProductInput, "variantSchema">> & { variantSchema?: VariantSchema; version: number };
+export type VariantInput = { sku: string; attributes: Record<string, unknown> };
+export type VariantUpdateInput = { sku?: string; attributes?: Record<string, unknown>; version: number };
+export type ProductParams = { productId: string };
+export type VariantParams = { productId: string; variantId: string };
+export type ProductQuery = { page: number; limit: number };
 
 export const productInput = Joi.object({
   name: Joi.string().trim().min(1).max(200).required(),

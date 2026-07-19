@@ -1,5 +1,10 @@
 import Joi from "joi";
 
+export type MemberParams = { membershipId: string };
+export type MemberQuery = { page: number; limit: number };
+export type CreateMemberInput = { name: string; email: string; password: string; role: "ADMIN" };
+export type UpdateMemberInput = { role: "ADMIN" };
+
 export const memberParams = Joi.object({
   membershipId: Joi.string().guid({ version: "uuidv4" }).required(),
 });

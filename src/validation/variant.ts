@@ -35,7 +35,15 @@ export const variantSchemaInput = Joi.object()
   .min(1)
   .required();
 
-function attributeValidator(rule) {
+type VariantRule = {
+  type: "string" | "number" | "boolean";
+  required?: boolean;
+  values?: string[];
+  min?: number;
+  max?: number;
+};
+
+function attributeValidator(rule: VariantRule): Joi.AnySchema {
   if (rule.type === "boolean") return Joi.boolean();
 
   if (rule.type === "string") {
@@ -48,7 +56,7 @@ function attributeValidator(rule) {
   return validator;
 }
 
-export function validateVariantAttributes(variantSchema, attributes) {
+export function validateVariantAttributes(variantSchema: Record<string, VariantRule>, attributes: Record<string, unknown>) {
   const fields = Object.fromEntries(
     Object.entries(variantSchema).map(([name, rule]) => {
       const validator = attributeValidator(rule);
@@ -65,10 +73,9 @@ export function validateVariantAttributes(variantSchema, attributes) {
     throw new HttpError(
       400,
       "Variant attributes do not match product schema",
-      result.error.details.map((detail) => detail.message)
+      result.error.details.map((detail: Joi.ValidationErrorItem) => detail.message)
     );
   }
 
   return result.value;
 }
-
