@@ -50,6 +50,14 @@ curl http://localhost:3000/health
 
 The server listens on `PORT=3000` by default.
 
+For a production-style run, compile once and start the emitted JavaScript without
+development dependencies:
+
+```bash
+npm run build
+npm start
+```
+
 ## Submission artifacts
 
 - [`docs/architecture-report.md`](docs/architecture-report.md) explains architecture
