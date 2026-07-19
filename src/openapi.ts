@@ -1,33 +1,51 @@
 const secured = { security: [{ bearerAuth: [] }] };
 const response = (description: string) => ({ description });
+const documented = (tag: string, operationId: string) => ({
+  tags: [tag],
+  operationId,
+});
+const schemaReference = (name: string) => ({
+  $ref: `#/components/schemas/${name}`,
+});
+const parameterReferences = (...names: string[]) =>
+  names.map((name) => ({ $ref: `#/components/parameters/${name}` }));
+const jsonRequest = (schemaName: string) => ({
+  required: true,
+  content: {
+    "application/json": {
+      schema: schemaReference(schemaName),
+    },
+  },
+});
 
 const paths = {
   "/health": {
     get: {
+      ...documented("System", "healthCheck"),
       summary: "Health check",
       responses: { 200: response("API is ready") },
     },
   },
   "/auth/register": {
     post: {
+      ...documented("Authentication", "registerOwner"),
       summary: "Register owner and tenant",
-      requestBody: {
-        required: true,
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/RegisterRequest" },
-          },
-        },
-      },
+      requestBody: jsonRequest("RegisterRequest"),
       responses: { 201: response("Registered") },
     },
   },
   "/auth/login": {
-    post: { summary: "Login", responses: { 200: response("Authenticated") } },
+    post: {
+      ...documented("Authentication", "login"),
+      summary: "Login",
+      requestBody: jsonRequest("LoginRequest"),
+      responses: { 200: response("Authenticated") },
+    },
   },
   "/auth/me": {
     get: {
       ...secured,
+      ...documented("Authentication", "getCurrentUser"),
       summary: "Current authentication context",
       responses: { 200: response("Current user") },
     },
@@ -35,12 +53,16 @@ const paths = {
   "/members": {
     get: {
       ...secured,
+      ...documented("Members", "listMembers"),
       summary: "List tenant members",
+      parameters: parameterReferences("Page", "Limit"),
       responses: { 200: response("Members") },
     },
     post: {
       ...secured,
+      ...documented("Members", "createMember"),
       summary: "Create an ADMIN member",
+      requestBody: jsonRequest("CreateMemberRequest"),
       responses: { 201: response("Member created") },
     },
   },
@@ -48,11 +70,14 @@ const paths = {
     parameters: [{ $ref: "#/components/parameters/MembershipId" }],
     patch: {
       ...secured,
+      ...documented("Members", "updateMember"),
       summary: "Change member role",
+      requestBody: jsonRequest("UpdateMemberRequest"),
       responses: { 200: response("Member updated") },
     },
     delete: {
       ...secured,
+      ...documented("Members", "removeMember"),
       summary: "Remove a member",
       responses: { 204: response("Member removed") },
     },
@@ -60,12 +85,16 @@ const paths = {
   "/products": {
     get: {
       ...secured,
+      ...documented("Products", "listProducts"),
       summary: "List active products",
+      parameters: parameterReferences("Page", "Limit"),
       responses: { 200: response("Products") },
     },
     post: {
       ...secured,
+      ...documented("Products", "createProduct"),
       summary: "Create a product",
+      requestBody: jsonRequest("CreateProductRequest"),
       responses: { 201: response("Product created") },
     },
   },
@@ -73,12 +102,15 @@ const paths = {
     parameters: [{ $ref: "#/components/parameters/ProductId" }],
     get: {
       ...secured,
+      ...documented("Products", "getProduct"),
       summary: "Get product",
       responses: { 200: response("Product") },
     },
     patch: {
       ...secured,
+      ...documented("Products", "updateProduct"),
       summary: "Update product",
+      requestBody: jsonRequest("UpdateProductRequest"),
       responses: {
         200: response("Product updated"),
         409: response("Conflict"),
@@ -86,6 +118,7 @@ const paths = {
     },
     delete: {
       ...secured,
+      ...documented("Products", "archiveProduct"),
       summary: "Archive product",
       responses: { 204: response("Archived") },
     },
@@ -94,12 +127,15 @@ const paths = {
     parameters: [{ $ref: "#/components/parameters/ProductId" }],
     get: {
       ...secured,
+      ...documented("Variants", "listVariants"),
       summary: "List active variants",
       responses: { 200: response("Variants") },
     },
     post: {
       ...secured,
+      ...documented("Variants", "createVariant"),
       summary: "Create a variant",
+      requestBody: jsonRequest("CreateVariantRequest"),
       responses: { 201: response("Variant created") },
     },
   },
@@ -110,16 +146,20 @@ const paths = {
     ],
     get: {
       ...secured,
+      ...documented("Variants", "getVariant"),
       summary: "Get variant",
       responses: { 200: response("Variant") },
     },
     patch: {
       ...secured,
+      ...documented("Variants", "updateVariant"),
       summary: "Update variant",
+      requestBody: jsonRequest("UpdateVariantRequest"),
       responses: { 200: response("Variant updated") },
     },
     delete: {
       ...secured,
+      ...documented("Variants", "archiveVariant"),
       summary: "Archive variant",
       responses: { 204: response("Archived") },
     },
@@ -127,12 +167,16 @@ const paths = {
   "/warehouses": {
     get: {
       ...secured,
+      ...documented("Warehouses", "listWarehouses"),
       summary: "List active warehouses",
+      parameters: parameterReferences("Page", "Limit"),
       responses: { 200: response("Warehouses") },
     },
     post: {
       ...secured,
+      ...documented("Warehouses", "createWarehouse"),
       summary: "Create a warehouse",
+      requestBody: jsonRequest("CreateWarehouseRequest"),
       responses: { 201: response("Warehouse created") },
     },
   },
@@ -140,16 +184,20 @@ const paths = {
     parameters: [{ $ref: "#/components/parameters/WarehouseId" }],
     get: {
       ...secured,
+      ...documented("Warehouses", "getWarehouse"),
       summary: "Get warehouse",
       responses: { 200: response("Warehouse") },
     },
     patch: {
       ...secured,
+      ...documented("Warehouses", "updateWarehouse"),
       summary: "Update warehouse",
+      requestBody: jsonRequest("UpdateWarehouseRequest"),
       responses: { 200: response("Warehouse updated") },
     },
     delete: {
       ...secured,
+      ...documented("Warehouses", "archiveWarehouse"),
       summary: "Archive warehouse",
       responses: { 204: response("Archived") },
     },
@@ -157,27 +205,50 @@ const paths = {
   "/inventory": {
     get: {
       ...secured,
+      ...documented("Stock", "listStockLevels"),
       summary: "List stock levels",
+      parameters: parameterReferences(
+        "Page",
+        "Limit",
+        "VariantIdFilter",
+        "WarehouseIdFilter",
+      ),
       responses: { 200: response("Stock levels") },
     },
   },
   "/inventory/summary": {
     get: {
       ...secured,
+      ...documented("Stock", "summarizeStock"),
       summary: "Summarize stock",
+      parameters: parameterReferences(
+        "Page",
+        "Limit",
+        "VariantIdFilter",
+        "WarehouseIdFilter",
+      ),
       responses: { 200: response("Summary") },
     },
   },
   "/inventory/adjustments": {
     get: {
       ...secured,
+      ...documented("Adjustments", "listAdjustments"),
       summary: "List adjustment ledger",
+      parameters: parameterReferences(
+        "Page",
+        "Limit",
+        "VariantIdFilter",
+        "WarehouseIdFilter",
+      ),
       responses: { 200: response("Adjustments") },
     },
     post: {
       ...secured,
+      ...documented("Adjustments", "createAdjustment"),
       summary: "Atomically adjust stock",
-      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }],
+      parameters: parameterReferences("IdempotencyKey"),
+      requestBody: jsonRequest("CreateAdjustmentRequest"),
       responses: {
         201: response("Adjustment created"),
         409: response("Conflict"),
@@ -188,6 +259,7 @@ const paths = {
     parameters: [{ $ref: "#/components/parameters/AdjustmentId" }],
     get: {
       ...secured,
+      ...documented("Adjustments", "getAdjustment"),
       summary: "Get adjustment",
       responses: { 200: response("Adjustment") },
     },
@@ -195,13 +267,21 @@ const paths = {
   "/inventory/transfers": {
     get: {
       ...secured,
+      ...documented("Transfers", "listTransfers"),
       summary: "List transfers",
+      parameters: parameterReferences(
+        "Page",
+        "Limit",
+        "VariantIdFilterOptional",
+      ),
       responses: { 200: response("Transfers") },
     },
     post: {
       ...secured,
+      ...documented("Transfers", "createTransfer"),
       summary: "Atomically transfer stock",
-      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }],
+      parameters: parameterReferences("IdempotencyKey"),
+      requestBody: jsonRequest("CreateTransferRequest"),
       responses: {
         201: response("Transfer created"),
         409: response("Conflict"),
@@ -212,6 +292,7 @@ const paths = {
     parameters: [{ $ref: "#/components/parameters/TransferId" }],
     get: {
       ...secured,
+      ...documented("Transfers", "getTransfer"),
       summary: "Get transfer",
       responses: { 200: response("Transfer") },
     },
@@ -228,10 +309,15 @@ export const openApiDocument = {
   },
   servers: [{ url: "/", description: "Current server" }],
   tags: [
-    { name: "Auth" },
+    { name: "System" },
+    { name: "Authentication" },
     { name: "Members" },
-    { name: "Catalog" },
-    { name: "Inventory" },
+    { name: "Products" },
+    { name: "Variants" },
+    { name: "Warehouses" },
+    { name: "Stock" },
+    { name: "Adjustments" },
+    { name: "Transfers" },
   ],
   paths,
   components: {
@@ -279,18 +365,241 @@ export const openApiDocument = {
         name: "Idempotency-Key",
         in: "header",
         required: true,
-        schema: { type: "string", maxLength: 200 },
+        schema: { type: "string", minLength: 1, maxLength: 200 },
+      },
+      Page: {
+        name: "page",
+        in: "query",
+        required: false,
+        schema: { type: "integer", minimum: 1, default: 1 },
+      },
+      Limit: {
+        name: "limit",
+        in: "query",
+        required: false,
+        schema: { type: "integer", minimum: 1, maximum: 100, default: 50 },
+      },
+      VariantIdFilter: {
+        name: "variantId",
+        in: "query",
+        required: true,
+        schema: { type: "string", format: "uuid" },
+      },
+      VariantIdFilterOptional: {
+        name: "variantId",
+        in: "query",
+        required: false,
+        schema: { type: "string", format: "uuid" },
+      },
+      WarehouseIdFilter: {
+        name: "warehouseId",
+        in: "query",
+        required: false,
+        schema: { type: "string", format: "uuid" },
       },
     },
     schemas: {
       RegisterRequest: {
         type: "object",
+        additionalProperties: false,
         required: ["tenantName", "name", "email", "password"],
         properties: {
-          tenantName: { type: "string" },
-          name: { type: "string" },
-          email: { type: "string", format: "email" },
-          password: { type: "string", format: "password" },
+          tenantName: { type: "string", minLength: 1, maxLength: 120 },
+          name: { type: "string", minLength: 1, maxLength: 120 },
+          email: { type: "string", format: "email", maxLength: 254 },
+          password: {
+            type: "string",
+            format: "password",
+            minLength: 12,
+            maxLength: 128,
+            writeOnly: true,
+          },
+        },
+      },
+      LoginRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["email", "password"],
+        properties: {
+          email: { type: "string", format: "email", maxLength: 254 },
+          password: {
+            type: "string",
+            format: "password",
+            minLength: 12,
+            maxLength: 128,
+            writeOnly: true,
+          },
+        },
+      },
+      CreateMemberRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "email", "password", "role"],
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 160 },
+          email: { type: "string", format: "email", maxLength: 320 },
+          password: {
+            type: "string",
+            format: "password",
+            minLength: 12,
+            maxLength: 200,
+            writeOnly: true,
+          },
+          role: { type: "string", enum: ["ADMIN"] },
+        },
+      },
+      UpdateMemberRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["role"],
+        properties: {
+          role: { type: "string", enum: ["ADMIN"] },
+        },
+      },
+      StringVariantAttributeRule: {
+        type: "object",
+        additionalProperties: false,
+        required: ["type"],
+        properties: {
+          type: { const: "string" },
+          required: { type: "boolean", default: false },
+          values: {
+            type: "array",
+            minItems: 1,
+            items: { type: "string" },
+          },
+        },
+      },
+      NumberVariantAttributeRule: {
+        type: "object",
+        additionalProperties: false,
+        required: ["type"],
+        properties: {
+          type: { const: "number" },
+          required: { type: "boolean", default: false },
+          min: { type: "number" },
+          max: { type: "number" },
+        },
+      },
+      BooleanVariantAttributeRule: {
+        type: "object",
+        additionalProperties: false,
+        required: ["type"],
+        properties: {
+          type: { const: "boolean" },
+          required: { type: "boolean", default: false },
+        },
+      },
+      VariantAttributeRule: {
+        oneOf: [
+          schemaReference("StringVariantAttributeRule"),
+          schemaReference("NumberVariantAttributeRule"),
+          schemaReference("BooleanVariantAttributeRule"),
+        ],
+      },
+      VariantSchema: {
+        type: "object",
+        minProperties: 1,
+        propertyNames: { minLength: 1, maxLength: 80 },
+        additionalProperties: schemaReference("VariantAttributeRule"),
+      },
+      CreateProductRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "sku", "variantSchema"],
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 200 },
+          sku: { type: "string", minLength: 1, maxLength: 100 },
+          variantSchema: schemaReference("VariantSchema"),
+        },
+      },
+      UpdateProductRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["version"],
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 200 },
+          sku: { type: "string", minLength: 1, maxLength: 100 },
+          variantSchema: schemaReference("VariantSchema"),
+          version: { type: "integer", minimum: 1 },
+        },
+        anyOf: [
+          { required: ["name"] },
+          { required: ["sku"] },
+          { required: ["variantSchema"] },
+        ],
+      },
+      CreateVariantRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["sku", "attributes"],
+        properties: {
+          sku: { type: "string", minLength: 1, maxLength: 100 },
+          attributes: { type: "object" },
+        },
+      },
+      UpdateVariantRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["version"],
+        properties: {
+          sku: { type: "string", minLength: 1, maxLength: 100 },
+          attributes: { type: "object" },
+          version: { type: "integer", minimum: 1 },
+        },
+        anyOf: [{ required: ["sku"] }, { required: ["attributes"] }],
+      },
+      CreateWarehouseRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "code"],
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 160 },
+          code: { type: "string", minLength: 1, maxLength: 60 },
+        },
+      },
+      UpdateWarehouseRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["version"],
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 160 },
+          code: { type: "string", minLength: 1, maxLength: 60 },
+          version: { type: "integer", minimum: 1 },
+        },
+        anyOf: [{ required: ["name"] }, { required: ["code"] }],
+      },
+      CreateAdjustmentRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["variantId", "warehouseId", "delta"],
+        properties: {
+          variantId: { type: "string", format: "uuid" },
+          warehouseId: { type: "string", format: "uuid" },
+          delta: {
+            type: "integer",
+            minimum: -2147483647,
+            maximum: 2147483647,
+            not: { const: 0 },
+          },
+          reason: { type: ["string", "null"], maxLength: 300 },
+        },
+      },
+      CreateTransferRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "variantId",
+          "sourceWarehouseId",
+          "targetWarehouseId",
+          "quantity",
+        ],
+        properties: {
+          variantId: { type: "string", format: "uuid" },
+          sourceWarehouseId: { type: "string", format: "uuid" },
+          targetWarehouseId: { type: "string", format: "uuid" },
+          quantity: { type: "integer", minimum: 1, maximum: 2147483647 },
+          reason: { type: ["string", "null"], maxLength: 300 },
         },
       },
       Error: {
