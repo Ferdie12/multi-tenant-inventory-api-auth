@@ -1,6 +1,6 @@
 # Multi-tenant inventory REST API
 
-A small Node.js API using Express, Joi, Prisma, and PostgreSQL. It supports authenticated users, tenant memberships and roles, tenant-isolated products, dynamic variant schemas, multiple warehouses, atomic stock adjustments, and an immutable adjustment ledger.
+A strict TypeScript API using Node.js, Express, Joi, Prisma, and PostgreSQL. It supports authenticated users, tenant memberships and roles, tenant-isolated products, dynamic variant schemas, multiple warehouses, atomic stock adjustments, and an immutable adjustment ledger.
 
 ## Setup
 
@@ -73,15 +73,15 @@ npm audit --omit=dev
 
 ## Code map
 
-- `src/application/web.js` assembles Express; `src/app.js` is a compatibility export.
-- `src/application/database.js` owns the Prisma client.
+- `src/application/web.ts` assembles Express; `src/app.ts` is a compatibility export.
+- `src/application/database.ts` owns the Prisma client.
 - `src/routes/` wires HTTP endpoints to thin controllers.
 - `src/controller/` translates validated HTTP input into service calls and responses.
 - `src/service/` contains catalog and atomic inventory business rules.
 - `src/validation/` contains Joi request schemas and dynamic variant-attribute validation.
-- `src/middleware/user-auth.js` verifies bearer tokens and active memberships.
-- `src/middleware/tenant.js` derives tenant context from bearer authentication.
-- `src/error/response-error.js` contains shared HTTP errors and final error responses.
+- `src/middleware/user-auth.ts` verifies bearer tokens and active memberships.
+- `src/middleware/tenant.ts` derives tenant context from bearer authentication.
+- `src/error/response-error.ts` contains shared HTTP errors and final error responses.
 
 ## User authentication and tenant context
 

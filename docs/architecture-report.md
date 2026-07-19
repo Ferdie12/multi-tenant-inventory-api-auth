@@ -9,7 +9,7 @@ intentionally excluded because the selected scope is REST-only.
 ## Decisions
 
 - **Node.js + Express 5:** small HTTP surface and straightforward middleware composition.
-- **JavaScript ES modules:** matches the project runtime and keeps the sample easy to run.
+- **Strict TypeScript ES modules:** keeps runtime boundaries explicit while NodeNext preserves standard ESM imports.
 - **Prisma + PostgreSQL:** Prisma provides a readable data access layer while PostgreSQL
   provides UUIDs, relational constraints, composite uniqueness, and transactional updates.
 - **User authentication:** registration creates a global user, tenant, and `OWNER`

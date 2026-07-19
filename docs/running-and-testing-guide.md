@@ -2,7 +2,7 @@
 
 ## 1. Project scope
 
-This project is a REST-only multi-tenant inventory API built with Node.js, Express,
+This project is a REST-only multi-tenant inventory API built with strict TypeScript, Node.js, Express,
 Prisma, PostgreSQL, and Joi. It demonstrates authenticated users with tenant memberships,
 dynamic product variant schemas, tenant-isolated catalog data, stock per warehouse,
 atomic adjustments, and atomic warehouse transfers.
