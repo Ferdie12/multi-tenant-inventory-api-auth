@@ -3,14 +3,15 @@ export function sendSuccess(res, { status = 200, message, data, pagination }) {
     status: "ok",
     message,
     data,
-    ...(pagination ? { pagination } : {})
+    ...(pagination ? { pagination } : {}),
   });
 }
 
-export function sendError(res, { status, message, errors }) {
+export function sendError(res, { status, message, code, errors }) {
   return res.status(status).json({
     status: "error",
     message,
-    ...(errors ? { errors } : {})
+    ...(code && /^([A-Z][A-Z0-9_]+)$/.test(code) ? { code } : {}),
+    ...(errors ? { errors } : {}),
   });
 }

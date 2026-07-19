@@ -1,8 +1,9 @@
 export class HttpError extends Error {
-  constructor(status, message, details) {
+  constructor(status, message, details, code) {
     super(message);
     this.status = status;
     this.details = details;
+    this.code = code;
   }
 }
 
@@ -14,7 +15,7 @@ export function handleError(error, _req, res, _next) {
   if (error.code === "P2002") {
     return sendError(res, {
       status: 409,
-      message: "A resource with that SKU or code already exists"
+      message: "A resource with that SKU or code already exists",
     });
   }
 
@@ -22,8 +23,8 @@ export function handleError(error, _req, res, _next) {
   return sendError(res, {
     status,
     message: status === 500 ? "Internal server error" : error.message,
-    errors: error.details
+    code: status === 500 ? undefined : error.code,
+    errors: error.details,
   });
 }
 import { sendError } from "../response/api-response.js";
-
