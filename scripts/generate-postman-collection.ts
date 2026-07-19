@@ -433,9 +433,11 @@ function statusText(code: number): string {
 }
 
 function defaultExample({ name, method, path, headers, body, tests }: Required<Pick<PostmanRequestOptions, "name" | "path">> & Omit<PostmanRequestOptions, "name" | "path">): PostmanResponse {
-  const statusLine = (tests ?? []).find((line) => line.includes("HTTP ")) ?? "HTTP 200";
+  const statusLine = (tests ?? []).find((line) => line.includes("HTTP "));
+  if (!statusLine) throw new Error(`Missing HTTP status test for ${name}`);
   const codeMatch = statusLine.match(/HTTP (\d+)/);
-  const code = Number(codeMatch?.[1] ?? 200);
+  if (!codeMatch) throw new Error(`Invalid HTTP status test for ${name}`);
+  const code = Number(codeMatch[1]);
   const isError = code >= 400;
   const responseBody: JsonObject = isError
     ? {

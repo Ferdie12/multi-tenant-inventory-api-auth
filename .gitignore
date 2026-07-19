@@ -3,6 +3,7 @@ node_modules/
 .scratch/
 .postgres/
 coverage/
+dist/
 tmp/
 .DS_Store
 output/submission/

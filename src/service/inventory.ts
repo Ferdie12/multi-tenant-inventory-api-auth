@@ -17,8 +17,8 @@ const MAX_STOCK_QUANTITY = 2147483647;
 const active = { archivedAt: null };
 
 type Actor = { userId: string; membershipId: string } | undefined;
-type AdjustmentCommand = AdjustmentInput & { idempotencyKey?: string };
-type TransferCommand = TransferInput & { idempotencyKey?: string };
+type AdjustmentCommand = AdjustmentInput & { idempotencyKey: string };
+type TransferCommand = TransferInput & { idempotencyKey: string };
 type Database = typeof prisma | Prisma.TransactionClient;
 
 function conflict(message: string, code?: string): HttpError {
