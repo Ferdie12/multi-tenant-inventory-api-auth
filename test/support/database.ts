@@ -1,4 +1,4 @@
-import { prisma } from "../../src/application/database.js";
+import { prisma } from "../../src/application/database";
 
 export async function resetTestDatabase() {
   if (process.env.NODE_ENV !== "test") {

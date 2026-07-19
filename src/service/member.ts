@@ -1,15 +1,15 @@
-import { prisma } from "../application/database.js";
-import { HttpError } from "../error/response-error.js";
-import { hashPassword } from "../security/password.js";
-import { buildPagination } from "../validation/common.js";
-import { serializableTransaction } from "../application/transaction.js";
-import { writeAudit } from "./audit.js";
+import { prisma } from "../application/database";
+import { HttpError } from "../error/response-error";
+import { hashPassword } from "../security/password";
+import { buildPagination } from "../validation/common";
+import { serializableTransaction } from "../application/transaction";
+import { writeAudit } from "./audit";
 import type { TenantRole } from "@prisma/client";
 import type {
   CreateMemberInput,
   MemberQuery,
   UpdateMemberInput,
-} from "../validation/member.js";
+} from "../validation/member";
 
 type MemberRecord = {
   id: string;

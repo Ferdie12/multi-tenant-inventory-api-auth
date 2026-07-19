@@ -1,6 +1,6 @@
 import Joi from "joi";
 
-import { HttpError } from "../error/response-error.js";
+import { HttpError } from "../error/response-error";
 
 export const paginationInput = Joi.object({
   page: Joi.number().integer().min(1).default(1),

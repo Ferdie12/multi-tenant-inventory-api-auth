@@ -1,9 +1,9 @@
-import { prisma } from "../application/database.js";
-import { HttpError } from "../error/response-error.js";
-import { buildPagination } from "../validation/common.js";
-import { validateVariantAttributes } from "../validation/variant.js";
-import { serializableTransaction } from "../application/transaction.js";
-import { writeAudit } from "./audit.js";
+import { prisma } from "../application/database";
+import { HttpError } from "../error/response-error";
+import { buildPagination } from "../validation/common";
+import { validateVariantAttributes } from "../validation/variant";
+import { serializableTransaction } from "../application/transaction";
+import { writeAudit } from "./audit";
 import type { Prisma } from "@prisma/client";
 import type {
   ProductInput,
@@ -11,8 +11,8 @@ import type {
   ProductUpdateInput,
   VariantInput,
   VariantUpdateInput,
-} from "../validation/catalog.js";
-import type { VariantSchema } from "../types/domain.js";
+} from "../validation/catalog";
+import type { VariantSchema } from "../types/domain";
 
 const activeProduct = { archivedAt: null };
 const activeVariant = { archivedAt: null };

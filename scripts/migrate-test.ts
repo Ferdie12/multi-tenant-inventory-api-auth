@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 
-import { safeTestDatabaseUrl } from "../src/application/database-url.js";
+import { safeTestDatabaseUrl } from "../src/application/database-url";
 
 const testUrl = safeTestDatabaseUrl();
 

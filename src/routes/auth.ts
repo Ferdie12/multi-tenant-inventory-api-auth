@@ -4,8 +4,8 @@ import {
   currentUserController,
   loginController,
   registerController
-} from "../controller/auth.js";
-import { requireUser } from "../middleware/user-auth.js";
+} from "../controller/auth";
+import { requireUser } from "../middleware/user-auth";
 
 export const authRouter = Router();
 

@@ -1,18 +1,18 @@
-import { sendSuccess } from "../response/api-response.js";
-import { validate } from "../validation/common.js";
+import { sendSuccess } from "../response/api-response";
+import { validate } from "../validation/common";
 import {
   createMemberInput,
   memberParams,
   memberQuery,
   updateMemberInput,
-} from "../validation/member.js";
+} from "../validation/member";
 import {
   createMember,
   listMembers,
   removeMember,
   updateMember,
-} from "../service/member.js";
-import type { CreateMemberInput, MemberParams, MemberQuery, UpdateMemberInput } from "../validation/member.js";
+} from "../service/member";
+import type { CreateMemberInput, MemberParams, MemberQuery, UpdateMemberInput } from "../validation/member";
 import type { Request, Response } from "express";
 
 export async function listMembersController(req: Request, res: Response) {

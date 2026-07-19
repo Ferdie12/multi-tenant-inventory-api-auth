@@ -1,4 +1,4 @@
-import { openApiDocument, swaggerHtml } from "../openapi.js";
+import { openApiDocument, swaggerHtml } from "../openapi";
 import type { Request, Response } from "express";
 
 export function openApiController(_req: Request, res: Response) {

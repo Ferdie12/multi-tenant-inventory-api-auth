@@ -34,4 +34,4 @@ export function handleError(error: unknown, _req: Request, res: Response, _next:
     errors: knownError?.details,
   });
 }
-import { sendError } from "../response/api-response.js";
+import { sendError } from "../response/api-response";

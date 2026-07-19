@@ -1,8 +1,8 @@
 import Joi from "joi";
 
-import { variantSchemaInput } from "./variant.js";
-import { paginationInput } from "./common.js";
-import type { VariantSchema } from "../types/domain.js";
+import { variantSchemaInput } from "./variant";
+import { paginationInput } from "./common";
+import type { VariantSchema } from "../types/domain";
 
 export type ProductInput = { name: string; sku: string; variantSchema: VariantSchema };
 export type ProductUpdateInput = Partial<Omit<ProductInput, "variantSchema">> & { variantSchema?: VariantSchema; version: number };

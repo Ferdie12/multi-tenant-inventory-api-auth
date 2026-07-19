@@ -1,9 +1,9 @@
-import { sendSuccess } from "../response/api-response.js";
-import { login, register } from "../service/auth.js";
-import { validate } from "../validation/common.js";
-import { loginInput, registerInput } from "../validation/auth.js";
+import { sendSuccess } from "../response/api-response";
+import { login, register } from "../service/auth";
+import { validate } from "../validation/common";
+import { loginInput, registerInput } from "../validation/auth";
 import type { Request, Response } from "express";
-import type { LoginInput, RegisterInput } from "../validation/auth.js";
+import type { LoginInput, RegisterInput } from "../validation/auth";
 
 export async function registerController(req: Request, res: Response) {
   const input = validate<RegisterInput>(registerInput, req.body);

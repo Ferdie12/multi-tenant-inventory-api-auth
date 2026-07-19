@@ -1,15 +1,15 @@
 import express from "express";
 import helmet from "helmet";
 
-import { routeNotFound, handleError } from "../error/response-error.js";
-import { sendSuccess } from "../response/api-response.js";
-import { catalogRouter } from "../routes/catalog.js";
-import { inventoryRouter } from "../routes/inventory.js";
-import { createRateLimiter } from "../middleware/rate-limit.js";
-import { authRouter } from "../routes/auth.js";
-import { assertAuthConfiguration } from "../security/access-token.js";
-import { memberRouter } from "../routes/member.js";
-import { documentationRouter } from "../routes/documentation.js";
+import { routeNotFound, handleError } from "../error/response-error";
+import { sendSuccess } from "../response/api-response";
+import { catalogRouter } from "../routes/catalog";
+import { inventoryRouter } from "../routes/inventory";
+import { createRateLimiter } from "../middleware/rate-limit";
+import { authRouter } from "../routes/auth";
+import { assertAuthConfiguration } from "../security/access-token";
+import { memberRouter } from "../routes/member";
+import { documentationRouter } from "../routes/documentation";
 
 export function createApp() {
   assertAuthConfiguration();

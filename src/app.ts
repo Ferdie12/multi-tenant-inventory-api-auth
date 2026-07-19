@@ -1,1 +1,1 @@
-export { createApp } from "./application/web.js";
+export { createApp } from "./application/web";

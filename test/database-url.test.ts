@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { safeTestDatabaseUrl } from "../src/application/database-url.js";
+import { safeTestDatabaseUrl } from "../src/application/database-url";
 
 test("test database guard rejects host aliases with the same database name", () => {
   assert.throws(

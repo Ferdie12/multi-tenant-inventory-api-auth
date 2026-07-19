@@ -1,6 +1,6 @@
 import Joi from "joi";
 
-import { HttpError } from "../error/response-error.js";
+import { HttpError } from "../error/response-error";
 
 const variantAttributeRule = Joi.object({
   type: Joi.string().valid("string", "number", "boolean").required(),

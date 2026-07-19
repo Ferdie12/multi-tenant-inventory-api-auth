@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import express from "express";
 import request from "supertest";
 
-import { createApp } from "../src/app.js";
-import { createRateLimiter } from "../src/middleware/rate-limit.js";
+import { createApp } from "../src/app";
+import { createRateLimiter } from "../src/middleware/rate-limit";
 
 const app = createApp();
 

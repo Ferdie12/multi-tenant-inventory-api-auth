@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 
-import { safeTestDatabaseUrl } from "./database-url.js";
+import { safeTestDatabaseUrl } from "./database-url";
 
 function clientOptions() {
   if (process.env.NODE_ENV !== "test") return undefined;

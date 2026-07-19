@@ -1,6 +1,6 @@
 import Joi from "joi";
 
-import { paginationInput } from "./common.js";
+import { paginationInput } from "./common";
 
 export type WarehouseInput = { name: string; code: string };
 export type WarehouseUpdateInput = { name?: string; code?: string; version: number };

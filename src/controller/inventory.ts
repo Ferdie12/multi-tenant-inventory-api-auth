@@ -12,8 +12,8 @@ import {
   getInventoryAdjustment,
   listTransfers,
   getTransfer,
-} from "../service/inventory.js";
-import { paginationInput, validate } from "../validation/common.js";
+} from "../service/inventory";
+import { paginationInput, validate } from "../validation/common";
 import {
   adjustmentInput,
   adjustmentParams,
@@ -34,8 +34,8 @@ import {
   type WarehouseInput,
   type WarehouseParams,
   type WarehouseUpdateInput,
-} from "../validation/inventory.js";
-import { sendSuccess } from "../response/api-response.js";
+} from "../validation/inventory";
+import { sendSuccess } from "../response/api-response";
 import type { Request, Response } from "express";
 
 function requestActor(req: Request) {

@@ -1,6 +1,6 @@
-import { prisma } from "../application/database.js";
-import { HttpError } from "../error/response-error.js";
-import { verifyAccessToken } from "../security/access-token.js";
+import { prisma } from "../application/database";
+import { HttpError } from "../error/response-error";
+import { verifyAccessToken } from "../security/access-token";
 import type { NextFunction, Request, Response } from "express";
 
 function bearerToken(req: Request): string {

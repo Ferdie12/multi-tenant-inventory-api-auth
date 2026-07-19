@@ -9,9 +9,9 @@ import {
   listVariants,
   updateProduct,
   updateVariant,
-} from "../service/catalog.js";
-import { sendSuccess } from "../response/api-response.js";
-import { validate } from "../validation/common.js";
+} from "../service/catalog";
+import { sendSuccess } from "../response/api-response";
+import { validate } from "../validation/common";
 import {
   productInput,
   productParams,
@@ -27,7 +27,7 @@ import {
   type VariantInput,
   type VariantParams,
   type VariantUpdateInput,
-} from "../validation/catalog.js";
+} from "../validation/catalog";
 import type { Request, Response } from "express";
 
 export async function createProductController(req: Request, res: Response) {

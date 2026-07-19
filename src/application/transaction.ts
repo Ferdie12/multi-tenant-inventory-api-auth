@@ -1,5 +1,5 @@
-import { prisma } from "./database.js";
-import { HttpError } from "../error/response-error.js";
+import { prisma } from "./database";
+import { HttpError } from "../error/response-error";
 import type { Prisma } from "@prisma/client";
 
 const MAX_SERIALIZABLE_ATTEMPTS = 3;

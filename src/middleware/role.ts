@@ -1,4 +1,4 @@
-import { HttpError } from "../error/response-error.js";
+import { HttpError } from "../error/response-error";
 import type { NextFunction, Request, Response } from "express";
 import type { TenantRole } from "@prisma/client";
 

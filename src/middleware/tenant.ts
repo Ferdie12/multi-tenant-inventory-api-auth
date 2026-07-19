@@ -1,7 +1,7 @@
 import {
   applyMembershipContext,
   resolveBearerMembership
-} from "./user-auth.js";
+} from "./user-auth";
 import type { NextFunction, Request, Response } from "express";
 
 export async function requireTenant(req: Request, _res: Response, next: NextFunction) {

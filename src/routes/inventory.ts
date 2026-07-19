@@ -14,9 +14,9 @@ import {
   getAdjustmentController,
   listTransfersController,
   getTransferController,
-} from "../controller/inventory.js";
-import { requireTenant } from "../middleware/tenant.js";
-import { requireCatalogManager } from "../middleware/role.js";
+} from "../controller/inventory";
+import { requireTenant } from "../middleware/tenant";
+import { requireCatalogManager } from "../middleware/role";
 
 export const inventoryRouter = Router();
 

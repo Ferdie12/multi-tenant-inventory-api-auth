@@ -1,8 +1,8 @@
-import { prisma } from "../application/database.js";
-import { HttpError } from "../error/response-error.js";
-import { buildPagination } from "../validation/common.js";
-import { serializableTransaction } from "../application/transaction.js";
-import { writeAudit } from "./audit.js";
+import { prisma } from "../application/database";
+import { HttpError } from "../error/response-error";
+import { buildPagination } from "../validation/common";
+import { serializableTransaction } from "../application/transaction";
+import { writeAudit } from "./audit";
 import type { Prisma } from "@prisma/client";
 import type {
   AdjustmentInput,
@@ -11,7 +11,7 @@ import type {
   TransferQuery,
   WarehouseInput,
   WarehouseUpdateInput,
-} from "../validation/inventory.js";
+} from "../validation/inventory";
 
 const MAX_STOCK_QUANTITY = 2147483647;
 const active = { archivedAt: null };

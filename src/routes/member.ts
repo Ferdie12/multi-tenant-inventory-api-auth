@@ -1,12 +1,12 @@
 import { Router } from "express";
-import { requireCatalogManager, requireOwner } from "../middleware/role.js";
-import { requireTenant } from "../middleware/tenant.js";
+import { requireCatalogManager, requireOwner } from "../middleware/role";
+import { requireTenant } from "../middleware/tenant";
 import {
   createMemberController,
   listMembersController,
   removeMemberController,
   updateMemberController,
-} from "../controller/member.js";
+} from "../controller/member";
 
 export const memberRouter = Router();
 

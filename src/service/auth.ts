@@ -1,10 +1,10 @@
-import { prisma } from "../application/database.js";
-import { HttpError } from "../error/response-error.js";
-import { createApiKey } from "../security/api-key.js";
-import { createAccessToken } from "../security/access-token.js";
-import { hashPassword, verifyPassword } from "../security/password.js";
+import { prisma } from "../application/database";
+import { HttpError } from "../error/response-error";
+import { createApiKey } from "../security/api-key";
+import { createAccessToken } from "../security/access-token";
+import { hashPassword, verifyPassword } from "../security/password";
 import type { TenantRole } from "@prisma/client";
-import type { LoginInput, RegisterInput } from "../validation/auth.js";
+import type { LoginInput, RegisterInput } from "../validation/auth";
 
 type AuthUser = { id: string; name: string; email: string };
 type AuthMembership = {

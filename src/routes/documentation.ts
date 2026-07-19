@@ -5,7 +5,7 @@ import {
   openApiController,
   swaggerInitializerController,
   swaggerController,
-} from "../controller/documentation.js";
+} from "../controller/documentation";
 
 export const documentationRouter = Router();
 

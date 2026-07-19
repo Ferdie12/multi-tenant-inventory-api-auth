@@ -11,9 +11,9 @@ import {
   getVariantController,
   updateVariantController,
   archiveVariantController,
-} from "../controller/catalog.js";
-import { requireTenant } from "../middleware/tenant.js";
-import { requireCatalogManager } from "../middleware/role.js";
+} from "../controller/catalog";
+import { requireTenant } from "../middleware/tenant";
+import { requireCatalogManager } from "../middleware/role";
 
 export const catalogRouter = Router();
 

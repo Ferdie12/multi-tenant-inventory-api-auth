@@ -2,10 +2,10 @@ import test, { after, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
 
-import { prisma } from "../src/application/database.js";
-import { createApp } from "../src/app.js";
-import { resetTestDatabase } from "./support/database.js";
-import { registerTenant, tenantHeaders } from "./support/http.js";
+import { prisma } from "../src/application/database";
+import { createApp } from "../src/app";
+import { resetTestDatabase } from "./support/database";
+import { registerTenant, tenantHeaders } from "./support/http";
 
 const app = createApp();
 
