@@ -66,6 +66,7 @@ The server listens on `PORT=3000` by default.
 ```bash
 npm run db:generate
 npm test
+npm run typecheck
 npx prisma validate
 npm audit --omit=dev
 ```
@@ -109,8 +110,18 @@ authentication record `performedByUserId`.
 
 Login accepts only `email` and `password`. Registration atomically creates the user's tenant
 and `OWNER` membership, and a database unique constraint prevents that user from joining or
-creating a second tenant. Roles are included in the authentication context; this release records `OWNER`, `ADMIN`, and
-`STAFF` but does not yet apply different endpoint permissions to those roles.
+creating a second tenant. `OWNER` controls membership; both `OWNER` and `ADMIN` can
+manage catalog and inventory resources. New members can only be created as `ADMIN`.
+
+## OpenAPI and Swagger
+
+Start the API and open [http://localhost:3000/docs](http://localhost:3000/docs) for the
+interactive Swagger UI. The OpenAPI 3.1 document is available at
+[http://localhost:3000/openapi.json](http://localhost:3000/openapi.json).
+
+Stock clients should send an `Idempotency-Key` header for adjustments and transfers.
+Repeating the same key and payload returns the original operation without changing stock;
+reusing the key with another payload returns `409 IDEMPOTENCY_CONFLICT`.
 
 ## Response format
 
@@ -187,21 +198,31 @@ validation error (`400`), authentication errors, stock business errors, tenant-i
 errors, and the product/summary requests with both success and error examples. Open a
 request's **Examples** menu in Postman to view a response without sending the request.
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/health` | Health check |
-| `POST` | `/auth/register` | Create a tenant and its first owner user |
-| `POST` | `/auth/login` | Authenticate a user for a tenant membership |
-| `GET` | `/auth/me` | Read the active user, tenant, and role |
-| `POST` | `/products` | Create a schema-driven product |
-| `GET` | `/products?page=1&limit=50` | List products with variants and pagination |
-| `POST` | `/products/:productId/variants` | Create and validate a variant |
-| `POST` | `/warehouses` | Create a warehouse |
-| `POST` | `/inventory/adjustments` | Atomically add or remove stock |
-| `POST` | `/inventory/transfers` | Atomically move stock between warehouses |
-| `GET` | `/inventory?variantId=...&warehouseId=...&page=1&limit=50` | Read stock levels with pagination |
-| `GET` | `/inventory/summary?variantId=...&page=1&limit=50` | Read per-warehouse stock plus total |
-| `GET` | `/inventory/adjustments?variantId=...&warehouseId=...&page=1&limit=50` | Read the adjustment ledger with pagination |
+| Method               | Path                                                                   | Purpose                                     |
+| -------------------- | ---------------------------------------------------------------------- | ------------------------------------------- |
+| `GET`                | `/health`                                                              | Health check                                |
+| `POST`               | `/auth/register`                                                       | Create a tenant and its first owner user    |
+| `POST`               | `/auth/login`                                                          | Authenticate a user for a tenant membership |
+| `GET`                | `/auth/me`                                                             | Read the active user, tenant, and role      |
+| `GET, POST`          | `/members`                                                             | List tenant members or create an ADMIN      |
+| `PATCH, DELETE`      | `/members/:membershipId`                                               | Change or remove an ADMIN membership        |
+| `POST`               | `/products`                                                            | Create a schema-driven product              |
+| `GET`                | `/products?page=1&limit=50`                                            | List products with variants and pagination  |
+| `GET, PATCH, DELETE` | `/products/:productId`                                                 | Read, update, or archive a product          |
+| `POST`               | `/products/:productId/variants`                                        | Create and validate a variant               |
+| `GET`                | `/products/:productId/variants`                                        | List active product variants                |
+| `GET, PATCH, DELETE` | `/products/:productId/variants/:variantId`                             | Read, update, or archive a variant          |
+| `POST`               | `/warehouses`                                                          | Create a warehouse                          |
+| `GET`                | `/warehouses`                                                          | List active warehouses                      |
+| `GET, PATCH, DELETE` | `/warehouses/:warehouseId`                                             | Read, update, or archive a warehouse        |
+| `POST`               | `/inventory/adjustments`                                               | Atomically add or remove stock              |
+| `POST`               | `/inventory/transfers`                                                 | Atomically move stock between warehouses    |
+| `GET`                | `/inventory?variantId=...&warehouseId=...&page=1&limit=50`             | Read stock levels with pagination           |
+| `GET`                | `/inventory/summary?variantId=...&page=1&limit=50`                     | Read per-warehouse stock plus total         |
+| `GET`                | `/inventory/adjustments?variantId=...&warehouseId=...&page=1&limit=50` | Read the adjustment ledger with pagination  |
+| `GET`                | `/inventory/adjustments/:adjustmentId`                                 | Read one tenant-owned adjustment            |
+| `GET`                | `/inventory/transfers`                                                 | List stock transfers                        |
+| `GET`                | `/inventory/transfers/:transferId`                                     | Read one tenant-owned transfer              |
 
 List endpoints keep `data` as an array and return pagination metadata outside it:
 
