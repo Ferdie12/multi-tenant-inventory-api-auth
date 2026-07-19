@@ -101,7 +101,7 @@ test("database prevents one user from belonging to a second tenant", async () =>
         role: "ADMIN",
       },
     }),
-    (error) => /** @type {any} */ (error).code === "P2002",
+    (error) => (error as { code?: string }).code === "P2002",
   );
 });
 
@@ -230,7 +230,7 @@ test("bearer-authenticated user can access tenant-owned catalog routes", async (
 });
 
 test("bearer authentication preserves tenant isolation", async () => {
-  async function registerUser(tenantName, email) {
+  async function registerUser(tenantName: string, email: string) {
     return (
       await request(app)
         .post("/auth/register")

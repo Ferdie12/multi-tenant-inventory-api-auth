@@ -6,6 +6,7 @@ import { prisma } from "../src/application/database.js";
 import { createApp } from "../src/app.js";
 import { resetTestDatabase } from "./support/database.js";
 import { registerTenant, tenantHeaders } from "./support/http.js";
+import type { TenantContext } from "./support/http.js";
 
 const app = createApp();
 
@@ -13,7 +14,7 @@ before(() => prisma.$connect());
 beforeEach(() => resetTestDatabase());
 after(() => prisma.$disconnect());
 
-async function createCatalog(tenant) {
+async function createCatalog(tenant: TenantContext) {
   const product = (
     await request(app)
       .post("/products")

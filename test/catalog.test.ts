@@ -146,7 +146,7 @@ test("unknown dynamic schema rules are rejected instead of silently ignored", as
     })
     .expect(400);
 
-  assert.ok(response.body.errors.some((detail) => detail.includes("enum")));
+  assert.ok(response.body.errors.some((detail: string) => detail.includes("enum")));
 });
 
 test("a numeric variant rule cannot define min greater than max", async () => {

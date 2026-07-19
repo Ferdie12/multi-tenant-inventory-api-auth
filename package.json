@@ -6,12 +6,12 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "node --env-file-if-exists=.env --import tsx src/server.ts",
-    "test": "NODE_ENV=test node --env-file-if-exists=.env --test --test-concurrency=1 test/*.test.js",
+    "test": "NODE_ENV=test node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
-    "db:migrate:test": "node --env-file-if-exists=.env scripts/migrate-test.js",
-    "postman:generate": "node scripts/generate-postman-collection.js"
+    "db:migrate:test": "node --env-file-if-exists=.env --import tsx scripts/migrate-test.ts",
+    "postman:generate": "node --import tsx scripts/generate-postman-collection.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

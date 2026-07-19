@@ -1,5 +1,85 @@
 import { mkdir, writeFile } from "node:fs/promises";
 
+type JsonPrimitive = string | number | boolean | null;
+type JsonValue = JsonPrimitive | JsonObject | JsonValue[];
+type JsonObject = { [key: string]: JsonValue };
+
+interface PostmanHeader {
+  key: string;
+  value: string;
+  type?: string;
+}
+
+interface PostmanBody {
+  mode: "raw";
+  raw: string;
+  options: { raw: { language: "json" } };
+}
+
+interface PostmanRequest {
+  method: string;
+  header: PostmanHeader[];
+  url: string;
+  body?: PostmanBody;
+}
+
+interface PostmanScriptEvent {
+  listen: "test" | "prerequest";
+  script: { type: "text/javascript"; exec: string[] };
+}
+
+interface PostmanResponse {
+  name: string;
+  originalRequest: PostmanRequest;
+  status: string;
+  code: number;
+  _postman_previewlanguage: "json";
+  header: PostmanHeader[];
+  cookie: JsonValue[];
+  body: string;
+}
+
+interface PostmanItem {
+  name: string;
+  request?: PostmanRequest;
+  response?: PostmanResponse[];
+  event?: PostmanScriptEvent[];
+  item?: PostmanItem[];
+}
+
+interface PostmanRequestOptions {
+  name: string;
+  method?: string;
+  path: string;
+  headers?: PostmanHeader[];
+  body?: JsonValue;
+  tests?: string[];
+  prerequest?: string[];
+  examples?: PostmanResponse[];
+}
+
+interface SavedExampleOptions {
+  name: string;
+  code: number;
+  status: string;
+  method?: string;
+  path: string;
+  headers?: PostmanHeader[];
+  requestBody?: JsonValue;
+  responseBody: JsonValue;
+}
+
+interface PostmanCollection {
+  info: {
+    _postman_id: string;
+    name: string;
+    description: string;
+    schema: string;
+  };
+  variable: Array<{ key: string; value: string; type: "string" }>;
+  item: PostmanItem[];
+}
+
 const outputPath = new URL(
   "../output/postman/multi-tenant-inventory.postman_collection.json",
   import.meta.url
@@ -22,14 +102,14 @@ const bearerHeader = {
   type: "text"
 };
 
-function testEvent(lines) {
+function testEvent(lines: string[]): PostmanScriptEvent[] {
   return [{
     listen: "test",
     script: { type: "text/javascript", exec: lines }
   }];
 }
 
-function syncVariableScript(name, expression) {
+function syncVariableScript(name: string, expression: string): string[] {
   return [
     `pm.collectionVariables.set('${name}', ${expression});`,
     `if (pm.environment && pm.environment.has('${name}')) {`,
@@ -47,27 +127,28 @@ function request({
   tests = [],
   prerequest = [],
   examples = []
-}) {
+}: PostmanRequestOptions): PostmanItem {
   const savedResponses = examples.length
     ? examples
     : [defaultExample({ name, method, path, headers, body, tests })];
-  const item = {
-    name,
-    request: {
+  const postmanRequest: PostmanRequest = {
       method,
       header: headers,
       url: `{{baseUrl}}${path}`
-    },
+  };
+  const item: PostmanItem = {
+    name,
+    request: postmanRequest,
     response: savedResponses
   };
   if (body !== undefined) {
-    item.request.body = {
+    postmanRequest.body = {
       mode: "raw",
       raw: JSON.stringify(body, null, 2),
       options: { raw: { language: "json" } }
     };
   }
-  const events = [];
+  const events: PostmanScriptEvent[] = [];
   if (prerequest.length) {
     events.push({
       listen: "prerequest",
@@ -88,8 +169,8 @@ function savedExample({
   headers = [],
   requestBody,
   responseBody
-}) {
-  const originalRequest = {
+}: SavedExampleOptions): PostmanResponse {
+  const originalRequest: PostmanRequest = {
     method,
     header: headers,
     url: `{{baseUrl}}${path}`
@@ -113,7 +194,7 @@ function savedExample({
   };
 }
 
-const exampleMessages = {
+const exampleMessages: Record<string, string> = {
   "Health check returns API readiness": "API is ready",
   "Register owner user and tenant": "User and tenant registered successfully",
   "Login owner user": "Login successful",
@@ -134,7 +215,7 @@ const exampleMessages = {
   "Tenant B cannot list tenant A products": "Products retrieved successfully"
 };
 
-const exampleData = {
+const exampleData: Record<string, JsonValue> = {
   "Health check returns API readiness": {
     service: "multi-tenant-inventory"
   },
@@ -260,7 +341,7 @@ const exampleData = {
   "Tenant B cannot list tenant A products": []
 };
 
-const examplePagination = {
+const examplePagination: Record<string, JsonObject> = {
   "Bearer token accesses tenant products": {
     page: 1,
     limit: 50,
@@ -311,7 +392,7 @@ const examplePagination = {
   }
 };
 
-const errorMessages = {
+const errorMessages: Record<string, string> = {
   "Protected route rejects a missing bearer token": "Bearer access token is required",
   "Protected route rejects an invalid bearer token": "Invalid or expired access token",
   "Malformed product ID returns 400": "Request validation failed",
@@ -329,7 +410,7 @@ const errorMessages = {
   "Tenant B cannot read tenant A inventory": "Variant not found"
 };
 
-const errorDetails = {
+const errorDetails: Record<string, string[]> = {
   "Malformed product ID returns 400": ["\"productId\" must be a valid GUID"],
   "Variant attributes must match dynamic schema": [
     "\"color\" must be one of [black, white]",
@@ -340,7 +421,7 @@ const errorDetails = {
   "Inventory query requires variantId": ["\"variantId\" is required"]
 };
 
-function statusText(code) {
+function statusText(code: number): string {
   return {
     200: "OK",
     201: "Created",
@@ -351,11 +432,12 @@ function statusText(code) {
   }[code] ?? "Response";
 }
 
-function defaultExample({ name, method, path, headers, body, tests }) {
-  const statusLine = tests.find((line) => line.includes("HTTP "));
-  const code = Number(statusLine.match(/HTTP (\d+)/)[1]);
+function defaultExample({ name, method, path, headers, body, tests }: Required<Pick<PostmanRequestOptions, "name" | "path">> & Omit<PostmanRequestOptions, "name" | "path">): PostmanResponse {
+  const statusLine = (tests ?? []).find((line) => line.includes("HTTP ")) ?? "HTTP 200";
+  const codeMatch = statusLine.match(/HTTP (\d+)/);
+  const code = Number(codeMatch?.[1] ?? 200);
   const isError = code >= 400;
-  const responseBody = isError
+  const responseBody: JsonObject = isError
     ? {
         status: "error",
         message: errorMessages[name] ?? `${name} failed`,
@@ -390,10 +472,10 @@ const errorEnvelope = [
   "pm.expect(body.status).to.eql('error');",
   "pm.expect(body).not.to.have.property('data');"
 ];
-const expectStatus = (status) =>
+const expectStatus = (status: number): string =>
   `pm.test('HTTP ${status}', () => pm.response.to.have.status(${status}));`;
 
-const collection = {
+const collection: PostmanCollection = {
   info: {
     _postman_id: "6f2f09d1-8e34-4a26-9e0b-5e3dc6f0d5f1",
     name: "Multi-tenant Inventory API - Test Cases",

@@ -1,9 +1,17 @@
 import request from "supertest";
+import type { Application } from "express";
+
+export type TenantContext = {
+  id: string;
+  name: string;
+  accessToken: string;
+  userId: string;
+};
 
 let registrationSequence = 0;
 let operationSequence = 0;
 
-export async function registerTenant(app, name = "Acme") {
+export async function registerTenant(app: Application, name = "Acme"): Promise<TenantContext> {
   registrationSequence += 1;
   const registration = (
     await request(app)
@@ -24,7 +32,7 @@ export async function registerTenant(app, name = "Acme") {
   };
 }
 
-export function tenantHeaders(tenant) {
+export function tenantHeaders(tenant: TenantContext): Record<string, string> {
   operationSequence += 1;
   return {
     authorization: `Bearer ${tenant.accessToken}`,

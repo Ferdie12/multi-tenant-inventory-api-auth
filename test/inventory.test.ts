@@ -6,6 +6,7 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/application/database.js";
 import { resetTestDatabase } from "./support/database.js";
 import { registerTenant, tenantHeaders } from "./support/http.js";
+import type { TenantContext } from "./support/http.js";
 
 const app = createApp();
 
@@ -21,7 +22,7 @@ after(async () => {
   await prisma.$disconnect();
 });
 
-async function createVariant(tenant) {
+async function createVariant(tenant: TenantContext) {
   const product = (await request(app)
     .post("/products")
     .set(tenantHeaders(tenant))
@@ -68,7 +69,7 @@ test("stock is tracked independently in multiple warehouses", async () => {
     .expect(200);
 
   assert.deepEqual(
-    response.body.data.map(({ warehouseId, quantity }) => ({ warehouseId, quantity })),
+    response.body.data.map(({ warehouseId, quantity }: { warehouseId: string; quantity: number }) => ({ warehouseId, quantity })),
     [
       { warehouseId: bandung.id, quantity: 4 },
       { warehouseId: jakarta.id, quantity: 10 }
@@ -107,7 +108,7 @@ test("an adjustment cannot make stock negative or write a failed ledger entry", 
     .get(`/inventory/adjustments?variantId=${variant.id}&warehouseId=${warehouse.id}`)
     .set(tenantHeaders(tenant))
     .expect(200);
-  assert.deepEqual(ledger.body.data.map(({ delta, balanceAfter }) => ({ delta, balanceAfter })), [
+  assert.deepEqual(ledger.body.data.map(({ delta, balanceAfter }: { delta: number; balanceAfter: number }) => ({ delta, balanceAfter })), [
     { delta: 5, balanceAfter: 5 }
   ]);
 });
@@ -246,7 +247,7 @@ test("stock transfer moves quantity atomically and summary includes total stock"
     .expect(200);
   assert.equal(summary.body.data.totalQuantity, 10);
   assert.deepEqual(
-    summary.body.data.warehouses.map(({ warehouseId, quantity }) => ({ warehouseId, quantity })),
+    summary.body.data.warehouses.map(({ warehouseId, quantity }: { warehouseId: string; quantity: number }) => ({ warehouseId, quantity })),
     [
       { warehouseId: jakarta.id, quantity: 6 },
       { warehouseId: medan.id, quantity: 4 }
@@ -288,7 +289,7 @@ test("failed stock transfer rolls back both warehouses", async () => {
     .set(tenantHeaders(tenant))
     .expect(200);
   assert.equal(summary.body.data.totalQuantity, 2);
-  assert.deepEqual(summary.body.data.warehouses.map((stock) => stock.quantity), [2]);
+  assert.deepEqual(summary.body.data.warehouses.map((stock: { quantity: number }) => stock.quantity), [2]);
 });
 
 test("inventory listing exposes pagination outside the data array", async () => {
