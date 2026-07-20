@@ -1,5 +1,4 @@
 const secured = { security: [{ bearerAuth: [] }] };
-const response = (description: string) => ({ description });
 const documented = (tag: string, operationId: string) => ({
   tags: [tag],
   operationId,
@@ -17,20 +16,55 @@ const jsonRequest = (schemaName: string) => ({
     },
   },
 });
+const jsonResponse = (
+  description: string,
+  schema: Record<string, unknown>,
+) => ({
+  description,
+  content: { "application/json": { schema } },
+});
+const emptyResponse = (description: string) => ({ description });
+const errorResponse = (description: string) =>
+  jsonResponse(description, schemaReference("Error"));
+type SuccessResponseOptions = { array?: boolean; paginated?: boolean };
+const successResponse = (
+  description: string,
+  schemaName: string,
+  { array = false, paginated = false }: SuccessResponseOptions = {},
+) =>
+  jsonResponse(description, {
+    allOf: [
+      schemaReference(
+        paginated ? "PaginatedSuccessEnvelope" : "SuccessEnvelope",
+      ),
+      {
+        type: "object",
+        properties: {
+          data: array
+            ? { type: "array", items: schemaReference(schemaName) }
+            : schemaReference(schemaName),
+        },
+      },
+    ],
+  });
 
 const paths = {
   "/health": {
     get: {
       ...documented("System", "healthCheck"),
       summary: "Backward-compatible liveness check",
-      responses: { 200: response("API process is live") },
+      responses: {
+        200: successResponse("API process is live", "ServiceStatus"),
+      },
     },
   },
   "/health/live": {
     get: {
       ...documented("System", "livenessCheck"),
       summary: "Process liveness check",
-      responses: { 200: response("API process is live") },
+      responses: {
+        200: successResponse("API process is live", "ServiceStatus"),
+      },
     },
   },
   "/health/ready": {
@@ -38,8 +72,8 @@ const paths = {
       ...documented("System", "readinessCheck"),
       summary: "PostgreSQL and Redis readiness check",
       responses: {
-        200: response("API dependencies are ready"),
-        503: response("A runtime dependency is unavailable"),
+        200: successResponse("API dependencies are ready", "ServiceStatus"),
+        503: errorResponse("A runtime dependency is unavailable"),
       },
     },
   },
@@ -50,7 +84,7 @@ const paths = {
       description:
         "Creates the user's first active session. Issuing a later login token replaces this session.",
       requestBody: jsonRequest("RegisterRequest"),
-      responses: { 201: response("Registered") },
+      responses: { 201: successResponse("Registered", "AuthSession") },
     },
   },
   "/auth/login": {
@@ -60,7 +94,7 @@ const paths = {
       description:
         "Authenticates the user and replaces the user's previous active session. Tokens from earlier sessions return 401 SESSION_REPLACED.",
       requestBody: jsonRequest("LoginRequest"),
-      responses: { 200: response("Authenticated") },
+      responses: { 200: successResponse("Authenticated", "AuthSession") },
     },
   },
   "/auth/me": {
@@ -69,8 +103,8 @@ const paths = {
       ...documented("Authentication", "getCurrentUser"),
       summary: "Current authentication context",
       responses: {
-        200: response("Current user"),
-        401: response("Invalid, expired, removed, or replaced session"),
+        200: successResponse("Current user", "AuthContext"),
+        401: errorResponse("Invalid, expired, removed, or replaced session"),
       },
     },
   },
@@ -80,14 +114,19 @@ const paths = {
       ...documented("Members", "listMembers"),
       summary: "List tenant members",
       parameters: parameterReferences("Page", "Limit"),
-      responses: { 200: response("Members") },
+      responses: {
+        200: successResponse("Members", "Member", {
+          array: true,
+          paginated: true,
+        }),
+      },
     },
     post: {
       ...secured,
       ...documented("Members", "createMember"),
       summary: "Create an ADMIN member",
       requestBody: jsonRequest("CreateMemberRequest"),
-      responses: { 201: response("Member created") },
+      responses: { 201: successResponse("Member created", "Member") },
     },
   },
   "/members/{membershipId}": {
@@ -97,13 +136,13 @@ const paths = {
       ...documented("Members", "updateMember"),
       summary: "Change member role",
       requestBody: jsonRequest("UpdateMemberRequest"),
-      responses: { 200: response("Member updated") },
+      responses: { 200: successResponse("Member updated", "Member") },
     },
     delete: {
       ...secured,
       ...documented("Members", "removeMember"),
       summary: "Remove a member",
-      responses: { 204: response("Member removed") },
+      responses: { 204: emptyResponse("Member removed") },
     },
   },
   "/products": {
@@ -112,14 +151,19 @@ const paths = {
       ...documented("Products", "listProducts"),
       summary: "List active products",
       parameters: parameterReferences("Page", "Limit", "Search"),
-      responses: { 200: response("Products") },
+      responses: {
+        200: successResponse("Products", "Product", {
+          array: true,
+          paginated: true,
+        }),
+      },
     },
     post: {
       ...secured,
       ...documented("Products", "createProduct"),
       summary: "Create a product",
       requestBody: jsonRequest("CreateProductRequest"),
-      responses: { 201: response("Product created") },
+      responses: { 201: successResponse("Product created", "Product") },
     },
   },
   "/products/{productId}": {
@@ -128,7 +172,7 @@ const paths = {
       ...secured,
       ...documented("Products", "getProduct"),
       summary: "Get product",
-      responses: { 200: response("Product") },
+      responses: { 200: successResponse("Product", "Product") },
     },
     patch: {
       ...secured,
@@ -136,8 +180,8 @@ const paths = {
       summary: "Update product",
       requestBody: jsonRequest("UpdateProductRequest"),
       responses: {
-        200: response("Product updated"),
-        409: response("Conflict"),
+        200: successResponse("Product updated", "Product"),
+        409: errorResponse("Conflict"),
       },
     },
     delete: {
@@ -147,9 +191,9 @@ const paths = {
       description:
         "Archives the product and its active variants only when their total stock is zero. Archived product and variant SKUs remain reserved.",
       responses: {
-        204: response("Archived"),
-        404: response("Product not found"),
-        409: response("Product still contains stock"),
+        204: emptyResponse("Archived"),
+        404: errorResponse("Product not found"),
+        409: errorResponse("Product still contains stock"),
       },
     },
   },
@@ -159,14 +203,16 @@ const paths = {
       ...secured,
       ...documented("Variants", "listVariants"),
       summary: "List active variants",
-      responses: { 200: response("Variants") },
+      responses: {
+        200: successResponse("Variants", "Variant", { array: true }),
+      },
     },
     post: {
       ...secured,
       ...documented("Variants", "createVariant"),
       summary: "Create a variant",
       requestBody: jsonRequest("CreateVariantRequest"),
-      responses: { 201: response("Variant created") },
+      responses: { 201: successResponse("Variant created", "Variant") },
     },
   },
   "/products/{productId}/variants/{variantId}": {
@@ -178,14 +224,14 @@ const paths = {
       ...secured,
       ...documented("Variants", "getVariant"),
       summary: "Get variant",
-      responses: { 200: response("Variant") },
+      responses: { 200: successResponse("Variant", "Variant") },
     },
     patch: {
       ...secured,
       ...documented("Variants", "updateVariant"),
       summary: "Update variant",
       requestBody: jsonRequest("UpdateVariantRequest"),
-      responses: { 200: response("Variant updated") },
+      responses: { 200: successResponse("Variant updated", "Variant") },
     },
     delete: {
       ...secured,
@@ -194,9 +240,9 @@ const paths = {
       description:
         "Archives the variant only when its stock is zero. The archived variant SKU remains reserved.",
       responses: {
-        204: response("Archived"),
-        404: response("Product or variant not found"),
-        409: response("Variant still contains stock"),
+        204: emptyResponse("Archived"),
+        404: errorResponse("Product or variant not found"),
+        409: errorResponse("Variant still contains stock"),
       },
     },
   },
@@ -206,14 +252,19 @@ const paths = {
       ...documented("Warehouses", "listWarehouses"),
       summary: "List active warehouses",
       parameters: parameterReferences("Page", "Limit", "Search"),
-      responses: { 200: response("Warehouses") },
+      responses: {
+        200: successResponse("Warehouses", "Warehouse", {
+          array: true,
+          paginated: true,
+        }),
+      },
     },
     post: {
       ...secured,
       ...documented("Warehouses", "createWarehouse"),
       summary: "Create a warehouse",
       requestBody: jsonRequest("CreateWarehouseRequest"),
-      responses: { 201: response("Warehouse created") },
+      responses: { 201: successResponse("Warehouse created", "Warehouse") },
     },
   },
   "/warehouses/{warehouseId}": {
@@ -222,14 +273,14 @@ const paths = {
       ...secured,
       ...documented("Warehouses", "getWarehouse"),
       summary: "Get warehouse",
-      responses: { 200: response("Warehouse") },
+      responses: { 200: successResponse("Warehouse", "Warehouse") },
     },
     patch: {
       ...secured,
       ...documented("Warehouses", "updateWarehouse"),
       summary: "Update warehouse",
       requestBody: jsonRequest("UpdateWarehouseRequest"),
-      responses: { 200: response("Warehouse updated") },
+      responses: { 200: successResponse("Warehouse updated", "Warehouse") },
     },
     delete: {
       ...secured,
@@ -238,9 +289,9 @@ const paths = {
       description:
         "Archives the warehouse only when its stock is zero. It is removed from active inventory views while adjustment and transfer history remain readable; the warehouse code remains reserved.",
       responses: {
-        204: response("Archived"),
-        404: response("Warehouse not found"),
-        409: response("Warehouse still contains stock"),
+        204: emptyResponse("Archived"),
+        404: errorResponse("Warehouse not found"),
+        409: errorResponse("Warehouse still contains stock"),
       },
     },
   },
@@ -254,8 +305,10 @@ const paths = {
         "Lists current Product and Variant Stock Levels registered at the Warehouse, including zero-quantity levels. totalQuantity covers all matching rows across all result pages.",
       parameters: parameterReferences("Page", "Limit", "Search"),
       responses: {
-        200: response("Warehouse inventory"),
-        404: response("Warehouse not found"),
+        200: successResponse("Warehouse inventory", "WarehouseInventory", {
+          paginated: true,
+        }),
+        404: errorResponse("Warehouse not found"),
       },
     },
   },
@@ -270,7 +323,12 @@ const paths = {
         "VariantIdFilter",
         "WarehouseIdFilter",
       ),
-      responses: { 200: response("Stock levels") },
+      responses: {
+        200: successResponse("Stock levels", "StockLevel", {
+          array: true,
+          paginated: true,
+        }),
+      },
     },
   },
   "/inventory/summary": {
@@ -284,7 +342,9 @@ const paths = {
         "VariantIdFilter",
         "WarehouseIdFilter",
       ),
-      responses: { 200: response("Summary") },
+      responses: {
+        200: successResponse("Summary", "StockSummary", { paginated: true }),
+      },
     },
   },
   "/inventory/adjustments": {
@@ -298,7 +358,12 @@ const paths = {
         "VariantIdFilter",
         "WarehouseIdFilter",
       ),
-      responses: { 200: response("Adjustments") },
+      responses: {
+        200: successResponse("Adjustments", "Adjustment", {
+          array: true,
+          paginated: true,
+        }),
+      },
     },
     post: {
       ...secured,
@@ -307,8 +372,8 @@ const paths = {
       parameters: parameterReferences("IdempotencyKey"),
       requestBody: jsonRequest("CreateAdjustmentRequest"),
       responses: {
-        201: response("Adjustment created"),
-        409: response("Conflict"),
+        201: successResponse("Adjustment created", "AdjustmentResult"),
+        409: errorResponse("Conflict"),
       },
     },
   },
@@ -318,7 +383,7 @@ const paths = {
       ...secured,
       ...documented("Adjustments", "getAdjustment"),
       summary: "Get adjustment",
-      responses: { 200: response("Adjustment") },
+      responses: { 200: successResponse("Adjustment", "Adjustment") },
     },
   },
   "/inventory/transfers": {
@@ -331,7 +396,12 @@ const paths = {
         "Limit",
         "VariantIdFilterOptional",
       ),
-      responses: { 200: response("Transfers") },
+      responses: {
+        200: successResponse("Transfers", "Transfer", {
+          array: true,
+          paginated: true,
+        }),
+      },
     },
     post: {
       ...secured,
@@ -340,8 +410,8 @@ const paths = {
       parameters: parameterReferences("IdempotencyKey"),
       requestBody: jsonRequest("CreateTransferRequest"),
       responses: {
-        201: response("Transfer created"),
-        409: response("Conflict"),
+        201: successResponse("Transfer created", "TransferResult"),
+        409: errorResponse("Conflict"),
       },
     },
   },
@@ -351,10 +421,70 @@ const paths = {
       ...secured,
       ...documented("Transfers", "getTransfer"),
       summary: "Get transfer",
-      responses: { 200: response("Transfer") },
+      responses: { 200: successResponse("Transfer", "Transfer") },
     },
   },
 };
+
+const httpMethods = new Set(["delete", "get", "patch", "post", "put"]);
+type MutableOperation = {
+  parameters?: unknown[];
+  requestBody?: unknown;
+  responses: Record<number, Record<string, unknown>>;
+  security?: unknown;
+};
+const mutableOperation = (path: string, method: string) =>
+  (paths as unknown as Record<string, Record<string, MutableOperation>>)[path][
+    method
+  ];
+for (const [path, pathItem] of Object.entries(paths)) {
+  const pathParameters = "parameters" in pathItem;
+  for (const [method, candidate] of Object.entries(pathItem)) {
+    if (!httpMethods.has(method)) continue;
+    const operation = candidate as MutableOperation;
+    const hasValidatedInput =
+      Boolean(operation.requestBody) ||
+      Boolean(operation.parameters?.length) ||
+      pathParameters;
+
+    if (hasValidatedInput) {
+      operation.responses[400] ??= errorResponse("Request validation failed");
+    }
+    if (path.includes("{")) {
+      operation.responses[404] ??= errorResponse("Resource not found");
+    }
+    if (operation.security) {
+      operation.responses[401] ??= errorResponse(
+        "Bearer token is missing, invalid, expired, or replaced",
+      );
+      operation.responses[403] ??= errorResponse("Insufficient tenant role");
+    }
+    if (!path.startsWith("/health")) {
+      operation.responses[429] ??= errorResponse("Rate limit exceeded");
+      operation.responses[503] ??= errorResponse(
+        "Rate-limit dependency unavailable",
+      );
+    }
+  }
+}
+
+mutableOperation("/auth/login", "post").responses[401] ??= errorResponse(
+  "Invalid email or password",
+);
+for (const [path, method] of [
+  ["/auth/register", "post"],
+  ["/members", "post"],
+  ["/members/{membershipId}", "patch"],
+  ["/members/{membershipId}", "delete"],
+  ["/products", "post"],
+  ["/products/{productId}/variants", "post"],
+  ["/products/{productId}/variants/{variantId}", "patch"],
+  ["/warehouses", "post"],
+  ["/warehouses/{warehouseId}", "patch"],
+] as const) {
+  const operation = mutableOperation(path, method);
+  operation.responses[409] ??= errorResponse("Resource conflict");
+}
 
 export const openApiDocument = {
   openapi: "3.1.0",
@@ -470,6 +600,319 @@ export const openApiDocument = {
       },
     },
     schemas: {
+      SuccessEnvelope: {
+        type: "object",
+        additionalProperties: false,
+        required: ["status", "message", "data"],
+        properties: {
+          status: { const: "ok" },
+          message: { type: "string" },
+          data: {},
+        },
+      },
+      PaginatedSuccessEnvelope: {
+        allOf: [
+          schemaReference("SuccessEnvelope"),
+          {
+            type: "object",
+            required: ["pagination"],
+            properties: { pagination: schemaReference("Pagination") },
+          },
+        ],
+      },
+      Pagination: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "page",
+          "limit",
+          "totalItems",
+          "totalPages",
+          "hasNextPage",
+          "hasPreviousPage",
+        ],
+        properties: {
+          page: { type: "integer", minimum: 1 },
+          limit: { type: "integer", minimum: 1, maximum: 100 },
+          totalItems: { type: "integer", minimum: 0 },
+          totalPages: { type: "integer", minimum: 0 },
+          hasNextPage: { type: "boolean" },
+          hasPreviousPage: { type: "boolean" },
+        },
+      },
+      ServiceStatus: {
+        type: "object",
+        additionalProperties: false,
+        required: ["service"],
+        properties: { service: { const: "multi-tenant-inventory" } },
+        example: { service: "multi-tenant-inventory" },
+      },
+      User: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "name", "email"],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          name: { type: "string" },
+          email: { type: "string", format: "email" },
+        },
+      },
+      Tenant: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "name"],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          name: { type: "string" },
+          createdAt: { type: "string", format: "date-time" },
+        },
+      },
+      Membership: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "role"],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          role: { type: "string", enum: ["OWNER", "ADMIN"] },
+        },
+      },
+      AuthSession: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "user",
+          "tenant",
+          "membership",
+          "accessToken",
+          "tokenType",
+          "expiresIn",
+        ],
+        properties: {
+          user: schemaReference("User"),
+          tenant: schemaReference("Tenant"),
+          membership: schemaReference("Membership"),
+          accessToken: { type: "string", writeOnly: true },
+          tokenType: { const: "Bearer" },
+          expiresIn: { type: "integer", minimum: 1 },
+        },
+        example: {
+          user: {
+            id: "11111111-1111-4111-8111-111111111111",
+            name: "Owner",
+            email: "owner@example.com",
+          },
+          tenant: {
+            id: "22222222-2222-4222-8222-222222222222",
+            name: "Acme",
+          },
+          membership: {
+            id: "33333333-3333-4333-8333-333333333333",
+            role: "OWNER",
+          },
+          accessToken: "signed-bearer-token",
+          tokenType: "Bearer",
+          expiresIn: 3600,
+        },
+      },
+      AuthContext: {
+        type: "object",
+        additionalProperties: false,
+        required: ["user", "tenant", "membership"],
+        properties: {
+          user: schemaReference("User"),
+          tenant: schemaReference("Tenant"),
+          membership: schemaReference("Membership"),
+        },
+      },
+      Member: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "role", "createdAt", "user"],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          role: { type: "string", enum: ["OWNER", "ADMIN"] },
+          createdAt: { type: "string", format: "date-time" },
+          user: schemaReference("User"),
+        },
+      },
+      Variant: {
+        type: "object",
+        additionalProperties: true,
+        required: ["id", "productId", "sku", "attributes", "version"],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          productId: { type: "string", format: "uuid" },
+          sku: { type: "string" },
+          attributes: { type: "object", additionalProperties: true },
+          version: { type: "integer", minimum: 1 },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      Product: {
+        type: "object",
+        additionalProperties: true,
+        required: ["id", "name", "sku", "variantSchema", "version"],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          name: { type: "string" },
+          sku: { type: "string" },
+          variantSchema: schemaReference("VariantSchema"),
+          variants: {
+            type: "array",
+            items: schemaReference("Variant"),
+          },
+          version: { type: "integer", minimum: 1 },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      Warehouse: {
+        type: "object",
+        additionalProperties: true,
+        required: ["id", "name", "code", "version"],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          name: { type: "string" },
+          code: { type: "string" },
+          version: { type: "integer", minimum: 1 },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      StockLevel: {
+        type: "object",
+        additionalProperties: true,
+        required: ["id", "variantId", "warehouseId", "quantity"],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          variantId: { type: "string", format: "uuid" },
+          warehouseId: { type: "string", format: "uuid" },
+          quantity: { type: "integer", minimum: 0 },
+          updatedAt: { type: "string", format: "date-time" },
+          warehouse: schemaReference("Warehouse"),
+        },
+      },
+      WarehouseInventoryItem: {
+        type: "object",
+        additionalProperties: false,
+        required: ["variant", "quantity", "updatedAt"],
+        properties: {
+          variant: {
+            allOf: [
+              schemaReference("Variant"),
+              {
+                type: "object",
+                properties: { product: schemaReference("Product") },
+              },
+            ],
+          },
+          quantity: { type: "integer", minimum: 0 },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      WarehouseInventory: {
+        type: "object",
+        additionalProperties: false,
+        required: ["warehouse", "totalQuantity", "variants"],
+        properties: {
+          warehouse: schemaReference("Warehouse"),
+          totalQuantity: { type: "integer", minimum: 0 },
+          variants: {
+            type: "array",
+            items: schemaReference("WarehouseInventoryItem"),
+          },
+        },
+      },
+      StockSummary: {
+        type: "object",
+        additionalProperties: false,
+        required: ["variantId", "totalQuantity", "warehouses"],
+        properties: {
+          variantId: { type: "string", format: "uuid" },
+          totalQuantity: { type: "integer", minimum: 0 },
+          warehouses: {
+            type: "array",
+            items: schemaReference("StockLevel"),
+          },
+        },
+      },
+      Adjustment: {
+        type: "object",
+        additionalProperties: true,
+        required: [
+          "id",
+          "variantId",
+          "warehouseId",
+          "delta",
+          "balanceAfter",
+          "createdAt",
+        ],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          variantId: { type: "string", format: "uuid" },
+          warehouseId: { type: "string", format: "uuid" },
+          delta: { type: "integer" },
+          balanceAfter: { type: "integer", minimum: 0 },
+          reason: { type: ["string", "null"] },
+          performedByUserId: { type: ["string", "null"], format: "uuid" },
+          createdAt: { type: "string", format: "date-time" },
+        },
+      },
+      AdjustmentResult: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "stockLevel"],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          stockLevel: schemaReference("StockLevel"),
+        },
+        example: {
+          id: "44444444-4444-4444-8444-444444444444",
+          stockLevel: {
+            id: "55555555-5555-4555-8555-555555555555",
+            variantId: "66666666-6666-4666-8666-666666666666",
+            warehouseId: "77777777-7777-4777-8777-777777777777",
+            quantity: 10,
+          },
+        },
+      },
+      Transfer: {
+        type: "object",
+        additionalProperties: true,
+        required: [
+          "id",
+          "variantId",
+          "sourceWarehouseId",
+          "targetWarehouseId",
+          "quantity",
+          "sourceBalanceAfter",
+          "targetBalanceAfter",
+          "createdAt",
+        ],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          variantId: { type: "string", format: "uuid" },
+          sourceWarehouseId: { type: "string", format: "uuid" },
+          targetWarehouseId: { type: "string", format: "uuid" },
+          quantity: { type: "integer", minimum: 1 },
+          sourceBalanceAfter: { type: "integer", minimum: 0 },
+          targetBalanceAfter: { type: "integer", minimum: 0 },
+          reason: { type: ["string", "null"] },
+          performedByUserId: { type: ["string", "null"], format: "uuid" },
+          createdAt: { type: "string", format: "date-time" },
+        },
+      },
+      TransferResult: {
+        type: "object",
+        additionalProperties: false,
+        required: ["transfer", "sourceStock", "targetStock"],
+        properties: {
+          transfer: schemaReference("Transfer"),
+          sourceStock: schemaReference("StockLevel"),
+          targetStock: schemaReference("StockLevel"),
+        },
+      },
       RegisterRequest: {
         type: "object",
         additionalProperties: false,

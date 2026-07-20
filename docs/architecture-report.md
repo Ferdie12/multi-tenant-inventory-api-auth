@@ -31,6 +31,10 @@ intentionally excluded because the selected scope is REST-only.
   HMAC-SHA256 signatures and are accepted only while the referenced membership still exists.
   Each membership stores the latest active session generation; registration establishes it and
   every successful login atomically replaces earlier token generations.
+- **Bearer-only protected API:** protected routes require the current user membership and role.
+  The temporary `x-tenant-api-key` path was retired because it cannot enforce user audit identity,
+  membership revocation, roles, or session replacement. The decision and migration consequence are
+  recorded in `docs/adr/0002-retire-legacy-api-key-authentication.md`.
 - **Tenant scoping:** every tenant-owned lookup includes `tenantId`; middleware derives it
   from the authenticated user's active membership.
 - **Dynamic variants:** `Product.variantSchema` is JSON because merchants define their own
@@ -62,6 +66,9 @@ intentionally excluded because the selected scope is REST-only.
 - **Response contract:** successful responses use `status`, `message`, and `data`; errors
   keep their HTTP `4xx`/`5xx` status and use `status`, `message`, plus optional validation
   `errors`. Data and errors are not mixed in one payload.
+- **OpenAPI contract:** all operations declare stable domain tags and operation IDs, accepted request
+  constraints, bearer requirements, success and pagination envelopes, domain response schemas, and
+  status-specific error responses. Postman adds executable scenarios and saved response examples.
 
 ## AI-assisted development
 
@@ -80,4 +87,6 @@ atomic transfer rollback, total stock summaries, and integer limits.
 Runtime tests additionally cover Redis counter sharing and fail-closed behavior, registration
 quota semantics, liveness/readiness failures and deadlines, strict startup ordering, and
 idempotent graceful shutdown.
+Documentation tests cover all OpenAPI operations, inputs, response envelopes, domain schemas, and
+common validation/authentication/authorization/conflict/rate-limit errors.
 Run `npm test` after configuring the separate `TEST_DATABASE_URL`.

@@ -139,23 +139,23 @@ Compare every documented input against its Joi validator and review the diff. Co
 - Consumes: `sendSuccess` and `sendError` response shapes plus controller status codes.
 - Produces: reusable success, pagination, error, and domain response schemas referenced by all operations.
 
-- [ ] **Step 1: Add one failing HTTP response-contract test**
+- [x] **Step 1: Add one failing HTTP response-contract test**
 
 Assert through `/openapi.json` that every non-204 success response has `application/json` content with a schema; 204 responses have no content; validation errors reference a shared error schema; authenticated operations document 401 and 403 where applicable; resource operations document 404; conflict-prone mutations document 409; and rate-limited operations document 429.
 
-- [ ] **Step 2: Run the focused test to verify RED**
+- [x] **Step 2: Run the focused test to verify RED**
 
 Run the focused documentation test. Expected: FAIL because all current responses contain descriptions only.
 
-- [ ] **Step 3: Add reusable response and domain schemas**
+- [x] **Step 3: Add reusable response and domain schemas**
 
 Define `SuccessEnvelope`, `PaginatedSuccessEnvelope`, `Pagination`, `Error`, `User`, `Membership`, `Product`, `Variant`, `Warehouse`, `StockLevel`, `StockSummary`, `Adjustment`, and `Transfer`. Use `allOf` or operation-specific envelopes where the `data` shape differs, and include concise request/response examples for registration, product variants, stock adjustment, and stock transfer.
 
-- [ ] **Step 4: Wire status-specific responses**
+- [x] **Step 4: Wire status-specific responses**
 
 Attach schemas to all 200/201 responses, leave all 204 responses bodyless, and add reusable 400, 401, 403, 404, 409, and 429 error responses only where the runtime can return them.
 
-- [ ] **Step 5: Run focused and full verification**
+- [x] **Step 5: Run focused and full verification**
 
 Run:
 
@@ -168,10 +168,10 @@ npm run build
 
 Expected: all commands PASS.
 
-- [ ] **Step 6: Verify Swagger UI manually**
+- [x] **Step 6: Verify Swagger UI manually**
 
 Start the API with `npm run dev`, open `/docs`, confirm the nine groups render without `default`, expand representative operations, and confirm schemas/examples appear and protected endpoints show bearer authorization.
 
-- [ ] **Step 7: Complete correctness and simplicity review**
+- [x] **Step 7: Complete correctness and simplicity review**
 
 Compare the OpenAPI document against every route and Joi validator, confirm no runtime code changed, remove duplicated schema fragments that have an existing reusable component, and commit only when explicitly authorized by the repository owner.

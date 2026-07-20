@@ -82,6 +82,8 @@ npm start
 
 - [`docs/architecture-report.md`](docs/architecture-report.md) explains architecture
   decisions, trade-offs, testing, and how AI assistance was reviewed.
+- [`docs/adr/0002-retire-legacy-api-key-authentication.md`](docs/adr/0002-retire-legacy-api-key-authentication.md)
+  records why protected routes are bearer-only.
 - [`docs/running-and-testing-guide.md`](docs/running-and-testing-guide.md) is the readable
   source guide for setup, Postman flow, and verification.
 - [`output/pdf/multi-tenant-inventory-guide.pdf`](output/pdf/multi-tenant-inventory-guide.pdf)
@@ -89,12 +91,16 @@ npm start
 - [`output/postman/multi-tenant-inventory.postman_collection.json`](output/postman/multi-tenant-inventory.postman_collection.json)
   contains the executable REST scenarios and saved response examples.
 
+The printable guide is reproducible with `python3 scripts/generate-pdf-guide.py` when ReportLab is
+available in the Python environment.
+
 ## Verification commands
 
 ```bash
 npm run db:generate
 npm test
 npm run typecheck
+npm run build
 npx prisma validate
 npm audit --omit=dev
 ```
@@ -154,13 +160,21 @@ and `OWNER` membership, and a database unique constraint prevents that user from
 creating a second tenant. `OWNER` controls membership; both `OWNER` and `ADMIN` can
 manage catalog and inventory resources. New members can only be created as `ADMIN`.
 
+Protected endpoints are bearer-only. The earlier `x-tenant-api-key` compatibility path is retired
+because it cannot represent user identity, membership revocation, role authorization, or session
+replacement. See
+[`docs/adr/0002-retire-legacy-api-key-authentication.md`](docs/adr/0002-retire-legacy-api-key-authentication.md).
+
 ## OpenAPI and Swagger
 
 Start the API and open [http://localhost:3000/docs](http://localhost:3000/docs) for the
 interactive Swagger UI. The OpenAPI 3.1 document is available at
 [http://localhost:3000/openapi.json](http://localhost:3000/openapi.json).
+Operations document request constraints, success envelopes, pagination, domain response schemas,
+and status-specific validation, authentication, authorization, conflict, throttling, and dependency
+errors.
 
-Stock clients should send an `Idempotency-Key` header for adjustments and transfers.
+Stock clients must send an `Idempotency-Key` header for adjustments and transfers.
 Repeating the same key and payload returns the original operation without changing stock;
 reusing the key with another payload returns `409 IDEMPOTENCY_CONFLICT`.
 
@@ -323,6 +337,7 @@ Adjustment example:
 curl -X POST http://localhost:3000/inventory/adjustments \
   -H 'content-type: application/json' \
   -H 'authorization: Bearer ACCESS_TOKEN' \
+  -H 'idempotency-key: opening-stock-001' \
   -d '{"variantId":"VARIANT_ID","warehouseId":"WAREHOUSE_ID","delta":10,"reason":"opening stock"}'
 ```
 
@@ -334,6 +349,7 @@ Transfer example:
 curl -X POST http://localhost:3000/inventory/transfers \
   -H 'content-type: application/json' \
   -H 'authorization: Bearer ACCESS_TOKEN' \
+  -H 'idempotency-key: rebalance-001' \
   -d '{"variantId":"VARIANT_ID","sourceWarehouseId":"JAKARTA_ID","targetWarehouseId":"MEDAN_ID","quantity":5,"reason":"rebalancing"}'
 ```
 

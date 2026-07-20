@@ -81,7 +81,7 @@ extra member-creation limiter beyond the global limiter and owner authorization.
 
 Import `output/postman/multi-tenant-inventory.postman_collection.json`, start the API,
 and run the collection in its existing order. The scripts automatically save and reuse
-the bearer access tokens, product ID, variant ID, and warehouse IDs.
+the bearer access tokens, product ID, variant ID, warehouse IDs, and unique idempotency keys.
 
 Manual click-through order:
 
@@ -111,17 +111,33 @@ proving that the rejected withdrawal did not change stock.
 Transfers debit the source, credit the destination, create a transfer record, and write
 two ledger entries in one transaction. Any failed step rolls back the entire transfer.
 
+Adjustment and transfer requests require an `Idempotency-Key` header. Replaying the same key and
+payload returns the original operation without applying stock twice; reusing a key for another
+payload returns `409 IDEMPOTENCY_CONFLICT`.
+
+Protected routes accept bearer access tokens only. The retired `x-tenant-api-key` compatibility path
+is documented in `docs/adr/0002-retire-legacy-api-key-authentication.md`.
+
+Swagger UI is available at `http://localhost:3000/docs`. Its OpenAPI document includes request and
+response schemas, pagination envelopes, bearer requirements, and status-specific error responses.
+
 ## 7. Verification
 
 ```bash
 npm test
+npm run typecheck
+npm run build
 npx prisma validate
 npm audit --omit=dev
 ```
 
 The HTTP integration tests cover authentication, tenant isolation, variant validation,
 multi-warehouse stock, negative-stock rejection, concurrent withdrawal, integer limits,
-transfer rollback, inventory summaries, and the Postman response contract.
+transfer rollback, archive lifecycle, idempotency, latest-login-wins sessions, Warehouse inventory,
+server-side search, OpenAPI response contracts, and the Postman response contract.
 
 Architecture decisions and AI-assisted development disclosure are documented in
 `docs/architecture-report.md`.
+
+The printable guide can be regenerated with `python3 scripts/generate-pdf-guide.py` when ReportLab
+is available in the Python environment.
